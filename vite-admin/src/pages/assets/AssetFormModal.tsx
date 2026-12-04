@@ -4,7 +4,7 @@ import type { AssetInput } from "@/type/v3";
 import { useQuery } from "@tanstack/react-query";
 import { DatePicker, Form, Input, InputNumber, Modal, Radio, Select } from "antd";
 import dayjs from "dayjs";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { assetFormValuesToInput, type AssetFormValues } from "@/pages/shared/assetForm";
 import {
   DEFAULT_DEPARTMENT,
@@ -23,16 +23,24 @@ const INITIAL_ASSET_VALUES: AssetFormValues = {
   purchasePrice: 0, secondHandMarketValue: 0, financialResidualValue: 0,
   financialResidualMode: "auto", numbers: 1,
 };
+const amountRules = [{ validator: async (_: unknown, value: unknown) => {
+  const text = String(value ?? "").trim();
+  if (text && (!/^\d+(?:\.\d{1,2})?$/.test(text) || Number(text) > 9999999999.99)) {
+    throw new Error("请输入 0 至 9999999999.99 之间、最多两位小数的金额");
+  }
+} }];
 
 export interface AssetFormModalProps {
   open: boolean;
+  saving: boolean;
   departmentOptions?: string[];
   onClose: () => void;
   onSubmit: (values: AssetInput) => Promise<void>;
 }
 
-export const AssetFormModal = ({ open, departmentOptions = [], onClose, onSubmit }: AssetFormModalProps) => {
+export const AssetFormModal = ({ open, saving, departmentOptions = [], onClose, onSubmit }: AssetFormModalProps) => {
   const [form] = Form.useForm<AssetFormValues>();
+  const submitting = useRef(false);
   const settingsQuery = useQuery(["v3-settings"], getSettings, { staleTime: 60_000 });
   const normalizedDepartmentOptions = useMemo(() => normalizeDepartmentList(departmentOptions), [departmentOptions]);
   const watchedPurchasePrice = Form.useWatch("purchasePrice", form);
@@ -63,8 +71,11 @@ export const AssetFormModal = ({ open, departmentOptions = [], onClose, onSubmit
     <Modal
       title="采购信息录入"
       open={open}
-      onCancel={onClose}
+      onCancel={() => { if (!submitting.current) onClose(); }}
       onOk={() => form.submit()}
+      confirmLoading={saving}
+      cancelButtonProps={{ disabled: saving }}
+      maskClosable={!saving}
       okText="确认录入"
       cancelText="取消"
       destroyOnHidden
@@ -76,7 +87,17 @@ export const AssetFormModal = ({ open, departmentOptions = [], onClose, onSubmit
         initialValues={INITIAL_ASSET_VALUES}
         layout="vertical"
         scrollToFirstError={{ focus: true, block: "nearest" }}
-        onFinish={(values) => onSubmit(assetFormValuesToInput(values, null, settingsQuery.data))}
+        onFinish={async (values) => {
+          if (submitting.current) return;
+          submitting.current = true;
+          try {
+            await onSubmit(assetFormValuesToInput(values, null, settingsQuery.data));
+          } catch {
+            // The REST client reports the failure; keep the form and allow retry.
+          } finally {
+            submitting.current = false;
+          }
+        }}
         preserve={false}
         className="npcink-v3-asset-form"
       >
@@ -85,7 +106,10 @@ export const AssetFormModal = ({ open, departmentOptions = [], onClose, onSubmit
         </Form.Item>
         <div className="npcink-v3-asset-form-section">
           <h4>设备信息</h4>
-          <Form.Item name="name" label="设备名称" rules={[{ required: true, message: "请输入设备名称" }]}>
+          <Form.Item name="name" label="设备名称" rules={[
+            { required: true, whitespace: true, message: "请输入设备名称" },
+            { pattern: /^[^<>]*$/, message: "设备名称不能包含 < 或 >" },
+          ]}>
             <Input placeholder="例如：科沃顿 UPS C3K" />
           </Form.Item>
           <Form.Item name="purpose" label="设备用途">
@@ -137,20 +161,20 @@ export const AssetFormModal = ({ open, departmentOptions = [], onClose, onSubmit
             <Form.Item name="numbers" label="数量">
               <InputNumber min={0} precision={0} className="npcink-v3-number" addonAfter="个" />
             </Form.Item>
-            <Form.Item name="purchasePrice" label="总计">
-              <InputNumber min={0} precision={2} className="npcink-v3-number" addonAfter="¥" />
+            <Form.Item name="purchasePrice" label="总计" rules={amountRules} validateTrigger="onBlur">
+              <Input inputMode="decimal" suffix="¥" />
             </Form.Item>
             <Form.Item name="purchaser" label="采购人员">
               <Input placeholder="负责购买此设备的人" />
             </Form.Item>
-            <Form.Item name="secondHandMarketValue" label="二手市场价">
-              <InputNumber min={0} precision={2} className="npcink-v3-number" addonAfter="¥" />
+            <Form.Item name="secondHandMarketValue" label="二手市场价" rules={amountRules} validateTrigger="onBlur">
+              <Input inputMode="decimal" suffix="¥" />
             </Form.Item>
             <Form.Item name="financialResidualMode" label="账面净值方式">
               <Radio.Group options={[{ label: "自动计算", value: "auto" }, { label: "手动设置", value: "manual" }]} />
             </Form.Item>
-            <Form.Item name="financialResidualValue" label="手动账面净值" hidden={watchedFinancialResidualMode !== "manual"}>
-              <InputNumber min={0} precision={2} className="npcink-v3-number" addonAfter="¥" />
+            <Form.Item name="financialResidualValue" label="手动账面净值" hidden={watchedFinancialResidualMode !== "manual"} rules={watchedFinancialResidualMode === "manual" ? amountRules : []} validateTrigger="onBlur">
+              <Input inputMode="decimal" suffix="¥" />
             </Form.Item>
           </div>
         </div>

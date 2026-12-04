@@ -37,7 +37,7 @@ export const CollectionHealthView = ({ collectionRows, collectionBandRows, depar
           { title: "距今", width: 120, render: (_value, row) => row.days === null ? "从未采集" : `${row.days} 天` },
           { title: "最后采集", width: 180, render: (_value, row) => formatDate(row.asset.latestObservation?.observedAt) },
         ]}
-        locale={{ emptyText: <Empty description="所有电脑最近 30 天内均有采集" /> }}
+        locale={{ emptyText: <Empty description={assets.length ? "所有电脑最近 30 天内均有采集" : "暂无电脑资产"} /> }}
       />
     </section>
   </div>

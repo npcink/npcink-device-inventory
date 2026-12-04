@@ -7,7 +7,7 @@ import {
   PlatformMark,
   computerDeviceType,
   fieldText,
-  formatDate,
+  formatDateOnly,
   formatMemoryDiskText,
   highlightText,
   resolvePlatformVisual,
@@ -34,7 +34,7 @@ export const AssetCard = ({
   onSelect,
 }: AssetCardProps) => {
   const { summary, manualHardware, extracted } = assetHardwareContext(asset);
-  const title = asset.ownerName || asset.name || "未命名资产";
+  const title = asset.name || asset.ownerName || "未命名资产";
   const isPc = isComputerAsset(asset);
   const customInfo = !isPc ? customAssetInfo(asset) : null;
   const baseboardLabel = cardBaseboardLabel(extracted.baseboard || extracted.deviceModel);
@@ -73,7 +73,7 @@ export const AssetCard = ({
           <dl>
             <div>
               <dt>编号：</dt>
-              <dd>{highlightText(customInfo.number, searchKeyword, true)}</dd>
+              <dd className="npcink-v3-card-asset-number">{highlightText(customInfo.number, searchKeyword, true)}</dd>
             </div>
             <div>
               <dt>分类：</dt>
@@ -93,7 +93,7 @@ export const AssetCard = ({
             </div>
             <div>
               <dt>购置：</dt>
-              <dd>{customInfo.orderTime ? formatDate(customInfo.orderTime) : "未登记"}</dd>
+              <dd>{customInfo.orderTime ? formatDateOnly(customInfo.orderTime) : "未登记"}</dd>
             </div>
             <div>
               <dt>更新：</dt>
@@ -109,6 +109,7 @@ export const AssetCard = ({
           </div>
           <div className="npcink-v3-asset-card-body">
             <h3>{highlightText(title, searchKeyword)}</h3>
+            {asset.name && asset.ownerName ? <p>{highlightText(asset.ownerName, searchKeyword)}</p> : null}
             <p title={fieldText(extracted.baseboard || extracted.deviceModel)}>
               {highlightText(baseboardLabel, searchKeyword)}
             </p>
@@ -121,7 +122,7 @@ export const AssetCard = ({
               </div>
               <div>
                 <dt>编号：</dt>
-                <dd>{highlightText(asset.assetNumber, searchKeyword, true)}</dd>
+                <dd className="npcink-v3-card-asset-number">{highlightText(asset.assetNumber, searchKeyword, true)}</dd>
               </div>
               <div>
                 <dt>状态：</dt>

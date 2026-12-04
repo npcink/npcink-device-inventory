@@ -2,7 +2,7 @@ import type { AssetEvent, AssetReference } from "@/type/v3";
 import { getArray, getRecord } from "@/utils/hardwareAudit";
 import { normalizeAssetStatus } from "@/pages/shared/assets";
 import { EVENT_TYPE_OPTIONS, MANUAL_RECORD_OPTIONS } from "@/pages/shared/options";
-import { fieldText, formatDate, optionLabel, statusLabel } from "@/pages/shared/presentation";
+import { fieldText, formatLedgerDate, optionLabel, statusLabel } from "@/pages/shared/presentation";
 
 export interface AutoChangeRow {
   key: string;
@@ -81,7 +81,7 @@ export const automaticChangeRows = (events: AssetEvent[], search: string): AutoC
       if (!keyword) {
         return true;
       }
-      const text = `${row.option} ${row.oldValue} ${row.newValue} ${formatDate(row.time)}`.toLowerCase();
+      const text = `${row.option} ${row.oldValue} ${row.newValue} ${formatLedgerDate(row.time)}`.toLowerCase();
       return text.includes(keyword);
     })
     .sort((a, b) => new Date(b.time.replace(" ", "T")).getTime() - new Date(a.time.replace(" ", "T")).getTime()) as AutoChangeRow[];
@@ -131,7 +131,7 @@ export const changeContentText = (event: AssetEvent) => {
   const payload = getRecord(event.payload);
   const changedFields = getArray(payload.changedFields)
     .map((item) => getRecord(item))
-    .map((item) => fieldText(item.label || item.field || item.name))
+    .map((item) => fieldText(item.label || normalizeAutoRecordField(String(item.field || item.name || "")) || item.field || item.name))
     .filter((item) => item !== "-");
   if (changedFields.length) {
     return `批量修改：${changedFields.join("、")}`;
@@ -146,6 +146,10 @@ export const changeContentText = (event: AssetEvent) => {
   if (messageText !== "-") {
     return messageText
       .replace("Asset created in admin.", "后台创建资产")
+      .replace("Asset updated in admin.", "后台更新资产")
+      .replace("Asset created from table import.", "通过表格新增资产")
+      .replace("Asset updated from table import.", "通过表格更新资产")
+      .replace("Asset marked as deleted.", "资产已归档")
       .replace("Asset created from first observation.", "首次采集创建资产")
       .replace("Observation received from client.", "客户端采集数据已接收");
   }
@@ -157,6 +161,6 @@ export const changeAssetLabelParts = (asset: AssetReference | undefined) => {
     return { name: "-", suffix: "" };
   }
   const name = fieldText(asset.name);
-  const suffix = [asset.department, asset.assetNumber].filter((item) => fieldText(item) !== "-").join(" _ ");
+  const suffix = asset.assetNumber.trim();
   return { name: name || "-", suffix };
 };

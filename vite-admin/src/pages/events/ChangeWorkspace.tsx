@@ -1,7 +1,7 @@
 import { getEvents } from "@/services/v3";
 import type { AssetEvent } from "@/type/v3";
 import { useQuery } from "@tanstack/react-query";
-import { Alert, Button, Empty, Input, Table, Typography } from "antd";
+import { Alert, Button, Empty, Input, Segmented, Table, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { useMemo, useState } from "react";
 import {
@@ -10,7 +10,7 @@ import {
   changeContentText,
   changeTypeLabel,
 } from "@/pages/shared/events";
-import { formatDate } from "@/pages/shared/presentation";
+import { formatLedgerDate } from "@/pages/shared/presentation";
 
 const { Text } = Typography;
 
@@ -18,9 +18,9 @@ export const ChangeWorkspace = () => {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [search, setSearch] = useState("");
-  const [eventMode, setEventMode] = useState<"manual" | "auto">("auto");
+  const [eventMode, setEventMode] = useState<"all" | "manual" | "auto">("all");
   const queryParams = useMemo(
-    () => ({ page, pageSize, search, eventMode }),
+    () => ({ page, pageSize, search, eventMode: eventMode === "all" ? undefined : eventMode }),
     [eventMode, page, pageSize, search]
   );
   const eventsQuery = useQuery(["v3-events", queryParams], () => getEvents(queryParams), {
@@ -55,14 +55,14 @@ export const ChangeWorkspace = () => {
       render: (_, event) => <Text className="npcink-v3-change-content">{changeContentText(event)}</Text>,
     },
     {
-      title: "设备",
+      title: "关联资产（当前）",
       width: 260,
       render: (_, event) => {
         const asset = changeAssetLabelParts(event.asset);
         return (
           <span>
             <span>{asset.name}</span>
-            {asset.suffix ? ` _ ${asset.suffix}` : ""}
+            {asset.suffix ? <div className="npcink-v3-change-content">{asset.suffix}</div> : null}
           </span>
         );
       },
@@ -71,7 +71,7 @@ export const ChangeWorkspace = () => {
       title: "日期",
       dataIndex: "createdAt",
       width: 190,
-      render: formatDate,
+      render: formatLedgerDate,
     },
   ];
 
@@ -79,14 +79,15 @@ export const ChangeWorkspace = () => {
     <div className="npcink-v3-section">
       <div className="npcink-v3-change-layout">
         <div className="npcink-v3-change-actions">
-          <Button
-            onClick={() => {
+          <Segmented<"all" | "manual" | "auto">
+            aria-label="变更来源"
+            value={eventMode}
+            options={[{label: "全部", value: "all"}, {label: "后台 / 手动", value: "manual"}, {label: "采集 / 系统", value: "auto"}]}
+            onChange={(value) => {
               setPage(1);
-              setEventMode((value) => (value === "manual" ? "auto" : "manual"));
+              setEventMode(value);
             }}
-          >
-            {eventMode === "manual" ? "手动变更数据" : "自动变更数据"}
-          </Button>
+          />
         </div>
         <div className="npcink-v3-change-filters">
           <Input.Search
@@ -116,8 +117,8 @@ export const ChangeWorkspace = () => {
         columns={columns}
         dataSource={eventsQuery.isError ? [] : events}
         loading={eventsQuery.isLoading || eventsQuery.isFetching}
-        scroll={{ x: 980 }}
-        pagination={eventsQuery.isError ? false : {
+        scroll={events.length ? { x: 980 } : undefined}
+        pagination={eventsQuery.isError || !pagination?.totalItems ? false : {
           current: page,
           pageSize,
           total: pagination?.totalItems || 0,
@@ -129,7 +130,7 @@ export const ChangeWorkspace = () => {
           setPage(nextPagination.current || 1);
           setPageSize(nextPagination.pageSize || 20);
         }}
-        locale={{ emptyText: eventsQuery.isError ? null : <Empty description="暂无变更数据" /> }}
+        locale={{ emptyText: eventsQuery.isError ? null : <Empty description={eventMode === "all" ? "暂无变更数据" : "当前来源暂无记录，可切换到「全部」"} /> }}
       />
     </div>
   );

@@ -97,10 +97,28 @@ if (!class_exists('Npcink_Device_Inventory_Admin_Menu')) {
 	                    'rest_url' => esc_url_raw(rest_url('npcink-device-inventory/v1')),
 	                    'rest_nonce' => wp_create_nonce('wp_rest'),
 	                    'ajax_url' => esc_url_raw(admin_url('admin-ajax.php')),
+	                    'site_timezone' => wp_timezone_string(),
+	                    'database_time_offset' => self::database_time_offset(),
 	                    'initial_assets' => self::initial_assets_payload(),
 	                )
 	            );
 	        }
+
+        private static function database_time_offset()
+        {
+            global $wpdb;
+            // Asset/event DATETIME defaults use the database clock, not the WordPress site clock.
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Session-specific metadata, requested once on this admin page.
+            $clock = $wpdb->get_row('SELECT @@session.time_zone AS session_zone, @@system_time_zone AS system_zone');
+            if (!$clock) {
+                return '';
+            }
+            $zone = $clock->session_zone === 'SYSTEM' ? $clock->system_zone : $clock->session_zone;
+            if (in_array($zone, array('UTC', 'GMT', 'Etc/UTC', 'Etc/GMT'), true)) {
+                return '+00:00';
+            }
+            return preg_match('/^[+-]\d{2}:\d{2}$/', $zone) ? $zone : '';
+        }
 
         public static function refresh_rest_nonce()
         {

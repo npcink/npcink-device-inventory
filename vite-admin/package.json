@@ -14,7 +14,8 @@
     "check:hardware-audit": "node scripts/check-hardware-audit-fixture.mjs",
     "lint": "eslint . --report-unused-disable-directives --max-warnings 0",
     "preview": "vite preview",
-    "check:analysis-pagination": "node scripts/check-analysis-pagination.mjs"
+    "check:analysis-pagination": "node scripts/check-analysis-pagination.mjs",
+    "check:ledger": "node scripts/check-ledger.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "^4.36.1",

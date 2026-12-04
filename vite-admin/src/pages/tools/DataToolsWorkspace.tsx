@@ -10,7 +10,7 @@ const { Text, Title } = Typography;
 
 const AssetImportModal = lazy(() => import("@/pages/assets/AssetImportModal").then((module) => ({ default: module.AssetImportModal })));
 
-export const DataToolsWorkspace = () => {
+export const DataToolsWorkspace = ({ onImportComplete }: { onImportComplete: (result: { created: number; updated: number }) => void }) => {
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [backupImportModalOpen, setBackupImportModalOpen] = useState(false);
   const queryClient = useQueryClient();
@@ -39,8 +39,9 @@ export const DataToolsWorkspace = () => {
       <AssetImportModal
         open={importModalOpen}
         onClose={() => setImportModalOpen(false)}
-        onImported={() => {
+        onImported={(result) => {
           invalidateAssetViews(queryClient);
+          onImportComplete(result);
         }}
       />
       </DeferredPanel>
