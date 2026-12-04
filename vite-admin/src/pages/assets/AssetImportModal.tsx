@@ -6,6 +6,7 @@ import {
   Button,
   Checkbox,
   Empty,
+  Grid,
   Input,
   Modal,
   Radio,
@@ -35,10 +36,35 @@ import {
 
 const { Text } = Typography;
 
+const assetPreviewFields = [
+  { title: "编号", width: "13%", value: (row: AssetImportPreviewRow) => fieldText(row.input.assetNumber) },
+  { title: "名称", value: (row: AssetImportPreviewRow) => fieldText(row.input.name) },
+  { title: "使用人", width: "9%", value: (row: AssetImportPreviewRow) => fieldText(row.input.ownerName) },
+  { title: "部门", width: "11%", value: (row: AssetImportPreviewRow) => fieldText(row.input.department) },
+  { title: "状态", width: 64, value: (row: AssetImportPreviewRow) => statusLabel(String(row.input.status || "")) },
+];
+
+const previewActions = {
+  create: { label: "新增", color: "green" },
+  update: { label: "更新", color: "blue" },
+  invalid: { label: "错误", color: "red" },
+  skip: { label: "跳过", color: "default" },
+};
+
+const renderPreviewAction = (action: AssetImportPreviewRow["action"]) => (
+  <Tag color={previewActions[action].color}>{previewActions[action].label}</Tag>
+);
+
+const renderPreviewErrors = (row: AssetImportPreviewRow) => row.errors.length ? (
+  <ul className="npcink-v3-import-errors">
+    {row.errors.map((error) => <li key={error}><Text type="danger">{error}</Text></li>)}
+  </ul>
+) : null;
+
 export interface AssetImportModalProps {
   open: boolean;
   onClose: () => void;
-  onImported: () => void;
+  onImported: (result: { created: number; updated: number }) => void;
 }
 
 export const AssetImportModal = ({ open, onClose, onImported }: AssetImportModalProps) => {
@@ -46,6 +72,7 @@ export const AssetImportModal = ({ open, onClose, onImported }: AssetImportModal
   const [strategy, setStrategy] = useState<AssetImportStrategy>("upsert-by-number");
   const [sections, setSections] = useState<AssetImportSection[]>(DEFAULT_ASSET_IMPORT_SECTIONS);
   const [sourceRows, setSourceRows] = useState<JsonRecord[] | null>(null);
+  const { md: widePreview } = Grid.useBreakpoint();
   const settingsQuery = useQuery(["v3-settings"], getSettings, { enabled: open, staleTime: 60_000 });
   const departmentOptions = useMemo(
     () => normalizeDepartmentList(settingsQuery.data?.departments || []),
@@ -80,12 +107,12 @@ export const AssetImportModal = ({ open, onClose, onImported }: AssetImportModal
         uuid: row.existing?.uuid,
         input: row.input,
       })));
-      return { ...result, skipped: rows.length - executable.length };
+      return { ...result, skipped: rows.filter((row) => row.action === "skip").length, invalid: rows.filter((row) => row.action === "invalid").length };
     },
     {
       onSuccess: (result) => {
-        onImported();
-        message.success(`导入完成：新增 ${result.created} 条，更新 ${result.updated} 条，跳过 ${result.skipped} 条`);
+        onImported(result);
+        message.success(`导入完成：新增 ${result.created} 条，更新 ${result.updated} 条，跳过 ${result.skipped} 条${result.invalid ? `，${result.invalid} 条错误行未提交` : ""}`);
         setRawText("");
         setSourceRows(null);
         onClose();
@@ -158,7 +185,7 @@ export const AssetImportModal = ({ open, onClose, onImported }: AssetImportModal
           <Alert type="info" showIcon message="正在核对导入数据" />
         ) : null}
         {executableCount > 100 ? <Alert type="warning" showIcon message="单次最多导入 100 条可执行数据，请拆分 CSV。" /> : null}
-        <Alert type="success" showIcon message="导入使用单次服务端事务" description="任意一行写入失败时，本次可执行数据会全部回滚，不会留下半导入。" />
+        <Alert type="info" showIcon message="只提交可执行行" description="预检错误行和跳过行不会提交。任一已提交行写入失败，本次提交全部回滚。" />
         <Space wrap>
           <Button onClick={() => downloadCsvFile(`asset-import-template-${Date.now()}.csv`, importTemplateCsv())}>
             下载导入模板
@@ -215,27 +242,44 @@ export const AssetImportModal = ({ open, onClose, onImported }: AssetImportModal
           }}
           placeholder="粘贴标准 CSV。第一行应使用模板表头：资产编号,资产名称,资产类型,使用人,部门,状态..."
         />
-        <Table
+        <Table<AssetImportPreviewRow>
+          className="npcink-v3-import-preview"
           rowKey="key"
           size="small"
-          pagination={{ pageSize: 5, showSizeChanger: false }}
+          tableLayout="fixed"
+          pagination={previewRows.length > 5 ? { pageSize: 5, showSizeChanger: false } : false}
           dataSource={previewRows}
           columns={[
-            { title: "行号", dataIndex: "rowNumber", width: 76 },
-            { title: "动作", dataIndex: "action", width: 96, render: (value) => (
-              <Tag color={value === "create" ? "green" : value === "update" ? "blue" : value === "invalid" ? "red" : "default"}>
-                {value === "create" ? "新增" : value === "update" ? "更新" : value === "invalid" ? "错误" : "跳过"}
-              </Tag>
-            ) },
-            { title: "编号", render: (_, row) => fieldText(row.input.assetNumber), width: 150 },
-            { title: "名称", render: (_, row) => fieldText(row.input.name) },
-            { title: "使用人", render: (_, row) => fieldText(row.input.ownerName), width: 120 },
-            { title: "部门", render: (_, row) => fieldText(row.input.department), width: 120 },
-            { title: "状态", render: (_, row) => statusLabel(String(row.input.status || "")), width: 100 },
-            {
-              title: "校验",
-              render: (_, row) => row.errors.length ? <Text type="danger">{row.errors.join("；")}</Text> : <Text type="secondary">通过</Text>,
-            },
+            { title: "行号", dataIndex: "rowNumber", width: 56 },
+            ...(widePreview ? [
+              { title: "动作", key: "action", width: 64, render: (_: unknown, row: AssetImportPreviewRow) => renderPreviewAction(row.action) },
+              ...assetPreviewFields.map(({ title, width, value }) => ({
+                title, key: title, width, render: (_: unknown, row: AssetImportPreviewRow) => value(row),
+              })),
+              {
+                title: "校验",
+                key: "validation",
+                width: "29%",
+                render: (_: unknown, row: AssetImportPreviewRow) => renderPreviewErrors(row) ?? <Text type="secondary">通过</Text>,
+              },
+            ] : [{
+              title: "预检结果",
+              key: "result",
+              render: (_: unknown, row: AssetImportPreviewRow) => (
+                <div>
+                  {renderPreviewAction(row.action)}
+                  {renderPreviewErrors(row)}
+                  <details className="npcink-v3-import-preview-fields">
+                    <summary aria-label={`查看资产字段（第 ${row.rowNumber} 行）`}>查看资产字段</summary>
+                    <dl>
+                      {assetPreviewFields.map(({ title, value }) => (
+                        <div key={title}><dt>{title}</dt><dd>{value(row)}</dd></div>
+                      ))}
+                    </dl>
+                  </details>
+                </div>
+              ),
+            }]),
           ]}
           locale={{
             emptyText: (

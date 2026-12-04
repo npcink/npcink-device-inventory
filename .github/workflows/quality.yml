@@ -87,6 +87,7 @@ jobs:
         run: npm audit --audit-level=moderate
       - run: npm run check:analysis-pagination
       - run: npm run check:hardware-audit
+      - run: npm run check:ledger
       - run: npm run lint
       - run: npm run build
       - run: npm run check:bundle-budget

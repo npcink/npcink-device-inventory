@@ -34,6 +34,7 @@ try {
   await assert.rejects(fetchComparisonObservations(controller.signal), { name: "AbortError" });
   await build({
     entryPoints: ["src/pages/shared/assets.tsx"], outfile: output, bundle: true, platform: "node", format: "esm",
+    define: { window: "{}" },
     plugins: [{ name: "assets-api-fixture", setup(builder) {
       builder.onResolve({ filter: /^@\/services\/v3$/ }, () => ({ path: "assets-api", namespace: "fixture" }));
       builder.onLoad({ filter: /.*/, namespace: "fixture" }, () => ({ contents: "export const getAssets = (...args) => globalThis.npcinkAssetPage(...args);" }));

@@ -91,12 +91,12 @@ try {
       } }, aliasPlugin], logLevel: "silent",
     });
   }
+  globalThis.window = {};
   const { assetPurchaseDateText, calculatedFinancialResidualForAsset, effectiveFinancialResidualValue } = createRequire(import.meta.url)(path.join(outDir, "finance.cjs"));
   const { assetMissingFields, assetValueSummary } = createRequire(import.meta.url)(path.join(outDir, "analysisData.cjs"));
   const { assetsToCsv, ASSET_EXPORT_FIELDS, csvCell, parseTabularText, buildImportPreviewRows } = createRequire(import.meta.url)(path.join(outDir, "tabular.cjs"));
   const { assetFormValuesToInput } = createRequire(import.meta.url)(path.join(outDir, "assetForm.cjs"));
   const { customAssetInfo } = createRequire(import.meta.url)(path.join(outDir, "assets.cjs"));
-  globalThis.window = {};
   const { clearObsoleteAssetListCache } = createRequire(import.meta.url)(path.join(outDir, "cache.cjs"));
   const stored = {
     "npcinkDeviceInventoryAssetList:computer": "obsolete",
@@ -112,7 +112,7 @@ try {
   assert.deepEqual(Object.keys(stored), ["npcinkDeviceInventoryAssetListOther", "npcinkDeviceInventorySavedFilters", "npcinkDeviceInventoryLayout"], "Only obsolete full-list entries may be removed");
   Object.defineProperty(window, "localStorage", { configurable: true, get() { throw new Error("Storage denied"); } });
   assert.doesNotThrow(clearObsoleteAssetListCache, "Unavailable storage must not prevent startup");
-  delete globalThis.window;
+  delete window.localStorage;
   const financeAsset = {
     id: 1, uuid: "finance-fixture", assetType: "computer", assetNumber: "FIN-001", name: "电脑",
     department: "IT", ownerName: "管理员", status: "active", createdAt: "2010-01-01",
@@ -660,5 +660,6 @@ try {
 
   console.log(`Hardware audit fixture check passed: ${issues.length} issues, ${groups.size} groups.`);
 } finally {
+  delete globalThis.window;
   await rm(outDir, { recursive: true, force: true });
 }

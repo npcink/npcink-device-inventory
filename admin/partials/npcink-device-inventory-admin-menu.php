@@ -97,6 +97,7 @@ if (!class_exists('Npcink_Device_Inventory_Admin_Menu')) {
 	                    'rest_url' => esc_url_raw(rest_url('npcink-device-inventory/v1')),
 	                    'rest_nonce' => wp_create_nonce('wp_rest'),
 	                    'ajax_url' => esc_url_raw(admin_url('admin-ajax.php')),
+	                    'site_timezone' => wp_timezone_string(),
 	                    'initial_assets' => self::initial_assets_payload(),
 	                )
 	            );

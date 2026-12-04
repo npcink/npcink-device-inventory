@@ -15,6 +15,11 @@
   overflow-x: hidden;
 }
 
+/* Clip horizontal overflow without making the settings save bar sticky to the app shell. */
+.npcink-v3-app.is-settings-workspace {
+  overflow-x: clip;
+}
+
 .npcink-v3-workspace-tabs > .ant-tabs-nav {
   margin: 0 0 18px;
 }
@@ -427,6 +432,10 @@
   font-weight: 600;
 }
 
+.npcink-v3-import-result {
+  margin-bottom: 12px;
+}
+
 .npcink-v3-toolbar-shell {
   display: flex;
   align-items: center;
@@ -589,7 +598,7 @@
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   line-height: 1.4;
   white-space: normal;
 }
@@ -805,6 +814,11 @@
   white-space: nowrap;
 }
 
+.npcink-v3-asset-card-body dd.npcink-v3-card-asset-number {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
 .npcink-v3-custom-card-body dl {
   gap: 9px;
   margin-top: 0;
@@ -853,24 +867,24 @@
   padding-right: 3px;
 }
 
-.npcink-v3-asset-form-modal.ant-modal {
+:is(.npcink-v3-asset-form-modal, .npcink-v3-export-modal, .npcink-v3-import-modal).ant-modal {
   top: 52px;
   padding-bottom: 12px;
 }
 
-.npcink-v3-asset-form-modal .ant-modal-content {
+:is(.npcink-v3-asset-form-modal, .npcink-v3-export-modal, .npcink-v3-import-modal) .ant-modal-content {
   display: flex;
   flex-direction: column;
   max-height: calc(100dvh - 64px);
 }
 
-.npcink-v3-asset-form-modal .ant-modal-body {
+:is(.npcink-v3-asset-form-modal, .npcink-v3-export-modal, .npcink-v3-import-modal) .ant-modal-body {
   min-height: 0;
   overflow-y: auto;
   padding-right: 4px;
 }
 
-.npcink-v3-asset-form-modal :is(.ant-modal-header, .ant-modal-footer) {
+:is(.npcink-v3-asset-form-modal, .npcink-v3-export-modal, .npcink-v3-import-modal) :is(.ant-modal-header, .ant-modal-footer) {
   flex: none;
 }
 
@@ -1629,12 +1643,50 @@
   resize: vertical;
 }
 
+.npcink-v3-import-preview td {
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.npcink-v3-import-errors {
+  margin: 4px 0 0;
+  padding-inline-start: 1.25em;
+  list-style: disc;
+}
+
+.npcink-v3-import-errors > li + li {
+  margin-top: 4px;
+}
+
+.npcink-v3-import-preview-fields {
+  margin-top: 6px;
+}
+
+.npcink-v3-import-preview-fields summary {
+  cursor: pointer;
+}
+
+.npcink-v3-import-preview-fields dl {
+  margin: 4px 0 0;
+}
+
+.npcink-v3-import-preview-fields dl > div {
+  display: grid;
+  grid-template-columns: 4em minmax(0, 1fr);
+  gap: 4px;
+}
+
+.npcink-v3-import-preview-fields dd {
+  margin: 0;
+}
+
 .npcink-v3-import-modal .ant-upload,
 .npcink-v3-import-modal input[type="file"] {
   width: 100%;
 }
 
 .npcink-v3-import-modal input[type="file"] {
+  box-sizing: border-box;
   padding: 10px 12px;
   color: #515662;
   background: #ffffff;
@@ -1663,11 +1715,6 @@
 .npcink-v3-export-range-note {
   display: block;
   margin-top: 4px;
-}
-
-.npcink-v3-export-modal .ant-modal-body {
-  max-height: min(74vh, 820px);
-  overflow-y: auto;
 }
 
 .npcink-v3-export-config {
@@ -2374,6 +2421,8 @@
 
 .npcink-v3-custom-settings-actions {
   max-width: 720px;
+  position: static;
+  background: transparent;
 }
 
 .npcink-v3-app .ant-table-wrapper {
@@ -2522,11 +2571,6 @@
 .npcink-v3-finance-summary,
 .npcink-v3-export-fields {
     grid-template-columns: 1fr;
-  }
-
-  .npcink-v3-export-modal .ant-modal-body {
-    max-height: 76vh;
-    overflow-y: auto;
   }
 
   .npcink-v3-export-config {

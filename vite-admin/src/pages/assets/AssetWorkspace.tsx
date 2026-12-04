@@ -60,11 +60,13 @@ const DetailDrawer = lazy(() => import("@/pages/assets/DetailDrawer").then((modu
 export interface AssetWorkspaceProps {
   initialScope?: AssetScope;
   title?: string;
+  importResult?: { created: number; updated: number };
 }
 
 export const AssetWorkspace = ({
   initialScope = "computer",
   title,
+  importResult,
 }: AssetWorkspaceProps) => {
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
@@ -88,6 +90,18 @@ export const AssetWorkspace = ({
   const [selectedUuids, setSelectedUuids] = useState<Set<string>>(new Set());
   const [savedFilters, setSavedFilters] = useState<SavedAssetFilter[]>(loadSavedFilters);
   const [exportModalOpen, setExportModalOpen] = useState(false);
+  const [dismissedImport, setDismissedImport] = useState<typeof importResult>();
+  const hasFilters = Boolean(search || status || assetType || category || purchasePlatform || financialDataStatus);
+  const clearFilters = () => {
+    setPage(1);
+    setSearch("");
+    setSearchDraft("");
+    setStatus(undefined);
+    setAssetType(undefined);
+    setCategory(undefined);
+    setPurchasePlatform(undefined);
+    setFinancialDataStatus(undefined);
+  };
   const queryParams = useMemo(
     () => ({
       page,
@@ -434,6 +448,17 @@ export const AssetWorkspace = ({
 
   return (
     <div className={`npcink-v3-section${viewMode === "card" && compactLayout ? " is-compact-card-layout" : ""}`}>
+      {hasFilters && importResult && (importResult.created || importResult.updated) > 0 && importResult !== dismissedImport ? (
+        <Alert
+          className="npcink-v3-import-result"
+          type="info"
+          showIcon
+          closable
+          onClose={() => setDismissedImport(importResult)}
+          message={`导入完成：新增 ${importResult.created} 条，更新 ${importResult.updated} 条。当前列表仍在筛选。`}
+          action={<Button size="small" onClick={() => { clearFilters(); setDismissedImport(importResult); }}>清除筛选</Button>}
+        />
+      ) : null}
       <div className="npcink-v3-toolbar-shell">
         <div className="npcink-v3-toolbar-title">
           <Text strong>{activeScopeLabel}</Text>
@@ -519,7 +544,7 @@ export const AssetWorkspace = ({
               <Input
                 allowClear
                 value={searchDraft}
-                placeholder={assetScope === "other" ? "搜索姓名、订单号、产品名称" : "搜索编号、名称、使用人、部门"}
+                placeholder={assetScope === "other" ? "搜索编号、名称、订单号、使用人" : "搜索编号、名称、使用人、部门"}
                 onChange={(event) => updateSearchDraft(event.target.value)}
                 onPressEnter={submitSearch}
               />
@@ -648,7 +673,7 @@ export const AssetWorkspace = ({
                 />
               </div>
             )}
-            <div className="npcink-v3-card-pagination">
+            {pagination?.totalItems ? <div className="npcink-v3-card-pagination">
               <Pagination
                 current={page}
                 pageSize={pageSize}
@@ -661,7 +686,7 @@ export const AssetWorkspace = ({
                   setPageSize(nextPageSize);
                 }}
               />
-            </div>
+            </div> : null}
           </div>
         </Spin>
       ) : !assetsQuery.isError ? (
@@ -689,9 +714,9 @@ export const AssetWorkspace = ({
               setSelectedUuid(asset.uuid);
             },
           })}
-          scroll={{ x: 1200 }}
+          scroll={assets.length ? { x: 1200 } : undefined}
           tableLayout="fixed"
-          pagination={{
+          pagination={!pagination?.totalItems ? false : {
             current: page,
             pageSize,
             total: pagination?.totalItems || 0,
@@ -716,6 +741,7 @@ export const AssetWorkspace = ({
       <DeferredPanel open={assetModalOpen}>
       <AssetFormModal
         open={assetModalOpen}
+        saving={createMutation.isLoading}
         departmentOptions={departmentOptions}
         onClose={() => setAssetModalOpen(false)}
         onSubmit={async (values) => { await createMutation.mutateAsync(values); }}

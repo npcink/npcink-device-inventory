@@ -120,7 +120,7 @@ export const SettingsWorkspace = () => {
           <div className="npcink-v3-settings-section">
             <Title level={4}>采集快照保留</Title>
             <div className="npcink-v3-settings-grid">
-              <Form.Item name="observationRetentionDays" label={<HelpLabel label="保留天数" description="0 表示不自动删除；清理时始终保留每台资产的最新快照。" />} extra="保存设置后每日自动清理；建议先完成 JSON 备份。">
+              <Form.Item name="observationRetentionDays" label={<HelpLabel label="保留天数" description="清理时始终保留每台资产的最新快照。" />} extra="0 天不清理；设为大于 0 的天数并保存后，每日清理过期历史快照。">
                 <InputNumber min={0} max={3650} precision={0} addonAfter="天" />
               </Form.Item>
             </div>

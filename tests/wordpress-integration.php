@@ -45,6 +45,41 @@ try {
 	$observe($archived, '2026-01-02 00:00:00', 'archived');
 	$observe($custom, '2026-01-02 00:00:00', 'custom');
 	wp_set_current_user(get_user_by('login', 'npcink-e2e-admin')->ID);
+	// Fail the second import event after both asset writes, using the real database transaction.
+	global $wpdb;
+	$assets_table = Npcink_Device_Inventory_V3_Tables::assets();
+	$events_table = Npcink_Device_Inventory_V3_Tables::events();
+	$before_import = array(
+		(int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM %i', $assets_table)),
+		(int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM %i', $events_table)),
+	);
+	$event_inserts = 0;
+	$fail_second_import_event = static function ($query) use ($events_table, &$event_inserts) {
+		if (strpos($query, 'INSERT INTO `' . $events_table . '`') === 0 && ++$event_inserts === 2) {
+			return 'INSERT INTO npcink_deliberately_missing_table (id) VALUES (1)';
+		}
+		return $query;
+	};
+	$import_request = new WP_REST_Request('POST', '/npcink-device-inventory/v1/assets/import');
+	$import_request->set_header('Content-Type', 'application/json');
+	$import_request->set_body(wp_json_encode(array('items' => array(
+		array('operation' => 'create', 'input' => array('assetNumber' => 'IMPORT-' . wp_generate_uuid4(), 'name' => 'Rollback first row')),
+		array('operation' => 'create', 'input' => array('assetNumber' => 'IMPORT-' . wp_generate_uuid4(), 'name' => 'Rollback second row')),
+	))));
+	add_filter('query', $fail_second_import_event);
+	$previous_suppression = $wpdb->suppress_errors(true);
+	try {
+		$failed_import = rest_do_request($import_request);
+	} finally {
+		remove_filter('query', $fail_second_import_event);
+		$wpdb->suppress_errors($previous_suppression);
+	}
+	npcink_integration_assert($event_inserts === 2 && $failed_import->get_status() === 500 && $failed_import->get_data()['code'] === 'event_create_failed', 'Second-row import database failure was not returned.');
+	npcink_integration_assert($before_import === array(
+		(int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM %i', $assets_table)),
+		(int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM %i', $events_table)),
+	), 'A failed CSV batch left earlier asset or event writes behind.');
+	echo "Real import transaction rollback after a second-row failure passed.\n";
 	$removed_route = rest_do_request(new WP_REST_Request('GET', '/npcink-device-inventory/v1/observations'));
 	npcink_integration_assert($removed_route->get_status() === 404 && $removed_route->get_data()['code'] === 'rest_no_route', 'Unused global observation route must be absent.');
 	$history = rest_do_request(new WP_REST_Request('GET', '/npcink-device-inventory/v1/assets/' . $first['uuid'] . '/observations'));

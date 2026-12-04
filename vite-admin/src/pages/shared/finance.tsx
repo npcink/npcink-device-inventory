@@ -1,6 +1,6 @@
 import type { Asset, InventorySettings, JsonRecord } from "@/type/v3";
 import { firstText, getRecord } from "@/utils/hardwareAudit";
-import { formatDate, formatDateOnly } from "@/pages/shared/presentation";
+import { formatDate, formatDateOnly, formatLedgerDate, formatLedgerDateOnly } from "@/pages/shared/presentation";
 
 export const assetPurchaseRecord = (asset: Asset | null): JsonRecord => {
   const purchase = getRecord(getRecord(asset?.metadata).purchase);
@@ -74,7 +74,7 @@ export const effectiveFinancialResidualValue = (asset: Asset, settings?: Invento
 };
 
 export const assetUpdateTimeText = (asset: Asset) =>
-  formatDate(asset.latestObservation?.observedAt || asset.updatedAt);
+  asset.latestObservation?.observedAt ? formatDate(asset.latestObservation.observedAt) : formatLedgerDate(asset.updatedAt);
 
 export const assetUpdateDateText = (asset: Asset) =>
-  formatDateOnly(asset.latestObservation?.observedAt || asset.updatedAt);
+  asset.latestObservation?.observedAt ? formatDateOnly(asset.latestObservation.observedAt) : formatLedgerDateOnly(asset.updatedAt);

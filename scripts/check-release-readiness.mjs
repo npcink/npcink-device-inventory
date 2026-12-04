@@ -55,6 +55,12 @@ const steps = [
     cwd: viteAdminDir,
   },
   {
+    title: "Asset ledger and CSV fixtures",
+    command: "npm",
+    args: ["run", "check:ledger"],
+    cwd: viteAdminDir,
+  },
+  {
     title: "Frontend production build",
     command: "npm",
     args: ["run", "build"],

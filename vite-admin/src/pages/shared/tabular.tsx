@@ -23,7 +23,7 @@ import {
   assetTypeLabel,
   computerDeviceType,
   fieldText,
-  formatDate,
+  formatLedgerDate,
   statusLabel,
 } from "@/pages/shared/presentation";
 
@@ -156,7 +156,7 @@ export const ASSET_EXPORT_FIELDS: Array<{
   value: (asset: Asset, settings?: InventorySettings) => unknown;
 }> = [
   { key: "assetNumber", label: "资产编号", group: "基础信息", defaultChecked: true, value: (asset) => asset.assetNumber },
-  { key: "name", label: "资产名称", group: "基础信息", value: (asset) => asset.name },
+  { key: "name", label: "资产名称", group: "基础信息", defaultChecked: true, value: (asset) => asset.name },
   { key: "assetType", label: "资产类型", group: "基础信息", value: (asset) => assetTypeLabel(asset.assetType) },
   { key: "ownerName", label: "使用人", group: "基础信息", defaultChecked: true, value: (asset) => asset.ownerName },
   { key: "department", label: "部门", group: "基础信息", defaultChecked: true, value: (asset) => asset.department },
@@ -189,7 +189,7 @@ export const ASSET_EXPORT_FIELDS: Array<{
   { key: "graphics", label: "显卡", group: "硬件信息", value: (asset) => assetHardwareContext(asset).extracted.graphics },
   { key: "deviceModel", label: "计算机型号", group: "硬件信息", value: (asset) => assetHardwareContext(asset).extracted.deviceModel },
   { key: "baseboard", label: "主板型号", group: "硬件信息", defaultChecked: true, value: (asset) => assetHardwareContext(asset).extracted.baseboard },
-  { key: "createdAt", label: "创建时间", group: "系统信息", value: (asset) => formatDate(asset.createdAt) },
+  { key: "createdAt", label: "创建时间", group: "系统信息", value: (asset) => formatLedgerDate(asset.createdAt) },
   { key: "updatedAt", label: "更新时间", group: "系统信息", value: assetUpdateTimeText },
 ];
 
@@ -202,6 +202,10 @@ export const selectedAssetExportFields = (fieldKeys: AssetExportFieldKey[]) => f
   .filter((field): field is (typeof ASSET_EXPORT_FIELDS)[number] => Boolean(field));
 
 export const exportableAssets = (assets: Asset[]) => assets.filter((asset) => asset.status !== "deleted");
+
+export const assetExportName = (assets: Asset[]) => !assets.length ? "资产台账"
+  : assets.every(isComputerAsset) ? "电脑设备台账"
+  : assets.every((asset) => !isComputerAsset(asset)) ? "自定义设备台账" : "资产台账";
 
 export const assetsToCsv = (assets: Asset[], fieldKeys: AssetExportFieldKey[] = DEFAULT_ASSET_EXPORT_FIELD_KEYS, settings?: InventorySettings) => {
   const fields = selectedAssetExportFields(fieldKeys);
@@ -227,7 +231,8 @@ export const exportAssetWorkbook = async (
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "Npcink Device Inventory";
   workbook.created = new Date();
-  const worksheet = workbook.addWorksheet("电脑设备", {
+  const exportName = assetExportName(assets);
+  const worksheet = workbook.addWorksheet(exportName, {
     views: [{ state: "frozen", ySplit: 1 }],
   });
   worksheet.columns = fields.map((field) => ({
@@ -275,7 +280,7 @@ export const exportAssetWorkbook = async (
   });
   const buffer = await workbook.xlsx.writeBuffer();
   downloadBlobFile(
-    `电脑设备-${Date.now()}.xlsx`,
+    `${exportName}-${Date.now()}.xlsx`,
     new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" })
   );
 };
@@ -441,11 +446,14 @@ export const buildImportPreviewRows = (
     if (normalizedNumber) {
       seenNumbers.add(normalizedNumber);
     }
+    if (!existing && strategy !== "update-by-number" && !input.name?.trim()) {
+      errors.push("新增资产时，资产名称必填，请填写名称并勾选基础信息");
+    }
     if (sections.includes("basic") && input.department && !isAllowedDepartment(departmentOptions, input.department)) {
       errors.push(`部门「${input.department}」不在设置部门列表中`);
     }
     if (sections.includes("basic") && !STATUS_OPTIONS.some((item) => item.value === input.status)) {
-      errors.push("状态须使用模板中的状态名称或英文值");
+      errors.push(`状态须使用：${STATUS_OPTIONS.map(({ label, value }) => `${label} (${value})`).join("、")}`);
     }
     if (sections.includes("finance")) {
       for (const field of ["purchasePrice", "secondHandMarketValue", "financialResidualValue"] as const) {

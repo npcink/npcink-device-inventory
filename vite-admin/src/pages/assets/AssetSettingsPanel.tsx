@@ -196,10 +196,11 @@ export const CUSTOM_PLATFORM_EDIT_OPTIONS = ["京东", "淘宝", "闲鱼", "微�
   value,
 }));
 
-export const CustomAssetSettingsPanel = ({ asset, onUpdated, onArchive }: AssetSettingsPanelProps) => {
+export const CustomAssetSettingsPanel = ({ asset, departmentOptions = [], onUpdated, onArchive }: AssetSettingsPanelProps) => {
   const [form] = Form.useForm<AssetFormValues>();
   const settingsQuery = useQuery(["v3-settings"], getSettings, { staleTime: 60_000 });
   const info = useMemo(() => customAssetInfo(asset), [asset]);
+  const normalizedDepartmentOptions = useMemo(() => normalizeDepartmentList(departmentOptions), [departmentOptions]);
   const watchedPurchasePrice = Form.useWatch("purchasePrice", form);
   const watchedPurchaseDate = Form.useWatch("orderTime", form);
   const watchedFinancialResidualMode = Form.useWatch("financialResidualMode", form);
@@ -228,7 +229,6 @@ export const CustomAssetSettingsPanel = ({ asset, onUpdated, onArchive }: AssetS
     {
       onSuccess: (updated) => {
         onUpdated(updated);
-        message.success("资产信息已保存");
       },
     }
   );
@@ -240,6 +240,7 @@ export const CustomAssetSettingsPanel = ({ asset, onUpdated, onArchive }: AssetS
       category: asset.category,
       status: asset.status,
       ownerName: info.usage,
+      department: asset.department || DEFAULT_DEPARTMENT,
       purpose: info.purpose,
       purchasePrice: asset.purchasePrice,
       secondHandMarketValue: asset.secondHandMarketValue,
@@ -257,7 +258,13 @@ export const CustomAssetSettingsPanel = ({ asset, onUpdated, onArchive }: AssetS
 
   return (
     <div className="npcink-v3-custom-settings-panel">
-      <Form form={form} layout="vertical" onFinish={(values) => updateMutation.mutate(values)}>
+      <Form
+        form={form}
+        layout="vertical"
+        scrollToFirstError={{ focus: true, block: "center" }}
+        onValuesChange={() => { if (updateMutation.isSuccess) updateMutation.reset(); }}
+        onFinish={(values) => { if (!updateMutation.isLoading) updateMutation.mutate(values); }}
+      >
         <div className="npcink-v3-custom-settings-section">
           <h4>基础信息</h4>
           <div className="npcink-v3-custom-settings-grid">
@@ -290,6 +297,13 @@ export const CustomAssetSettingsPanel = ({ asset, onUpdated, onArchive }: AssetS
             </Form.Item>
             <Form.Item name="ownerName" label="使用人 / 责任人">
               <Input placeholder="姓名或工号" />
+            </Form.Item>
+            <Form.Item name="department" label="部门">
+              <Select
+                showSearch
+                options={departmentSelectOptions(normalizedDepartmentOptions)}
+                optionFilterProp="label"
+              />
             </Form.Item>
             <Form.Item name="purpose" label="设备用途">
               <Input placeholder="例如：机房备用电源" />
@@ -368,6 +382,7 @@ export const CustomAssetSettingsPanel = ({ asset, onUpdated, onArchive }: AssetS
         </div>
 
         <div className="npcink-v3-settings-actions npcink-v3-custom-settings-actions">
+          {updateMutation.isSuccess ? <span role="status">资产信息已保存</span> : null}
           <Button type="primary" htmlType="submit" loading={updateMutation.isLoading}>
             保存信息
           </Button>

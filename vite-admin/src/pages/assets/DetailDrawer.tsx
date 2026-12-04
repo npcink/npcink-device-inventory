@@ -38,6 +38,8 @@ import {
   compactJson,
   fieldText,
   formatDate,
+  formatDateOnly,
+  formatLedgerDate,
   formatHardwareHeroText,
   formatMoney,
   resolvePlatformVisual,
@@ -157,7 +159,7 @@ const DetailDrawerContent = ({
         manualRecordOperator(event),
         manualRecordItem(event),
         fieldText(event.message),
-        formatDate(event.createdAt),
+        formatLedgerDate(event.createdAt),
       ]
         .join(" ")
         .toLowerCase();
@@ -247,7 +249,7 @@ const DetailDrawerContent = ({
       title: "时间",
       dataIndex: "createdAt",
       width: 180,
-      render: formatDate,
+      render: formatLedgerDate,
     },
   ];
 
@@ -275,6 +277,7 @@ const DetailDrawerContent = ({
           recordsTruncated={(eventsQuery.data?.pagination.totalPages || 0) > 1}
           onRetryRecords={() => eventsQuery.refetch()}
           onUpdated={handleAssetUpdated}
+          departmentOptions={departmentOptions}
           onArchive={onArchive}
           readOnly={readOnly}
         />
@@ -295,12 +298,13 @@ const DetailDrawerContent = ({
               <strong>{platformVisual.label}</strong>
             </div>
             <div>
-              <h3>{asset.ownerName || asset.name || "未命名资产"}</h3>
+              <h3>{asset.name || asset.ownerName || "未命名资产"}</h3>
               <p>
                 {firstText(extracted.deviceModel, extracted.baseboard, formatHardwareHeroText(extracted.cpu, summary, hardwareContext.manualHardware, assetTypeLabel(asset.assetType)))}
               </p>
               <div className="npcink-v3-device-meta">
                 <span>部门：{asset.department || "-"}</span>
+                {asset.ownerName && asset.name ? <span>使用人：{asset.ownerName}</span> : null}
                 <span>状态：{statusLabel(asset.status)}</span>
                 <span>编号：{asset.assetNumber || "-"}</span>
                 <span>采集：{formatDate(asset.latestObservation?.observedAt)}</span>
@@ -308,7 +312,7 @@ const DetailDrawerContent = ({
             </div>
           </div>
           <div className="npcink-v3-detail-finance-summary" aria-label="资产财务摘要">
-            <div><span>购置日期</span><strong>{purchaseDate ? formatDate(purchaseDate) : "未登记"}</strong></div>
+            <div><span>购置日期</span><strong>{purchaseDate ? formatDateOnly(purchaseDate) : "未登记"}</strong></div>
             <div><span>采购价</span><strong>{hasPurchasePrice ? formatMoney(purchasePrice) : "未登记"}</strong></div>
             <div><span>二手市场价</span><strong>{secondHandMarketValue > 0 ? formatMoney(secondHandMarketValue) : "未登记"}</strong></div>
             <div className="is-emphasis">
@@ -360,7 +364,7 @@ const DetailDrawerContent = ({
                     </div>
                     <div className="npcink-v3-hardware-card is-muted">
                       <span className="npcink-v3-hardware-label">添加时间</span>
-                      <strong className="npcink-v3-hardware-value">{formatDate(asset.createdAt)}</strong>
+                      <strong className="npcink-v3-hardware-value">{formatLedgerDate(asset.createdAt)}</strong>
                     </div>
                   </div>
                 </Space>
@@ -472,7 +476,7 @@ const DetailDrawerContent = ({
                         title: "时间",
                         dataIndex: "time",
                         width: 180,
-                        render: formatDate,
+                        render: formatLedgerDate,
                       },
                     ]}
                     dataSource={eventsQuery.isError ? [] : autoRecordRows}

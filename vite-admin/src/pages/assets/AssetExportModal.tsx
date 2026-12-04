@@ -15,6 +15,7 @@ import {
   ASSET_EXPORT_STATUS_COLORS,
   ASSET_EXPORT_FIELDS,
   DEFAULT_ASSET_EXPORT_FIELD_KEYS,
+  assetExportName,
   assetsToCsv,
   downloadCsvFile,
   exportAssetWorkbook,
@@ -144,7 +145,7 @@ export const AssetExportModal = ({
       if (format === "xlsx") {
         await exportAssetWorkbook(assets, fieldKeys, settingsQuery.data);
       } else {
-        downloadCsvFile(`资产台账-${Date.now()}.csv`, assetsToCsv(assets, fieldKeys, settingsQuery.data));
+        downloadCsvFile(`${assetExportName(assets)}-${Date.now()}.csv`, assetsToCsv(assets, fieldKeys, settingsQuery.data));
       }
       message.success(`已导出 ${assets.length} 条资产`);
       setPreviewOpen(false);
@@ -223,7 +224,7 @@ export const AssetExportModal = ({
           <div className="npcink-v3-export-section-head"><Text strong>导出字段</Text><Text type="secondary">已选 {fieldKeys.length} 个</Text></div>
           <div className="npcink-v3-export-field-toolbar">
             <div><Text type="secondary">常用方案</Text><Space wrap size={6}>
-              <Button type="primary" ghost size="small" onClick={() => setFieldKeys(["assetNumber", "ownerName", "department", "status", "purchasePrice", "secondHandMarketValue", "financialResidualValue", "baseboard", "cpu"])}>推荐电脑台账</Button>
+              <Button type="primary" ghost size="small" onClick={() => setFieldKeys(DEFAULT_ASSET_EXPORT_FIELD_KEYS)}>常用台账</Button>
               <Button size="small" onClick={() => setFieldKeys(["assetNumber", "name", "ownerName", "department", "status", "purchasePrice", "secondHandMarketValue", "financialResidualValue", "purchaseDate"])}>财务台账</Button>
               <Button size="small" onClick={() => setFieldKeys(["assetNumber", "ownerName", "department", "status", "cpu", "memory", "disk", "graphics", "deviceModel", "baseboard", "ip"])}>硬件配置</Button>
             </Space></div>
