@@ -16,9 +16,12 @@ try {
   const { formatInventoryTime } = require(path.join(directory, "inventoryTime.cjs"));
   const { assetExportName, buildImportPreviewRows, DEFAULT_ASSET_EXPORT_FIELD_KEYS } = require(path.join(directory, "tabular.cjs"));
   assert.equal(formatInventoryTime("2026-12-01", "Asia/Shanghai"), "2026-12-01");
-  assert.match(formatInventoryTime("2026-12-03 04:01:41", "Asia/Shanghai", "+00:00"), /12:01:41$/);
+  assert.match(formatInventoryTime("2026-12-03T04:01:41+00:00", "Asia/Shanghai", { labelUnzoned: true }), /12:01:41$/);
   assert.match(formatInventoryTime("2026-12-03T04:01:41Z", "+05:30"), /09:31:41$/);
-  assert.equal(formatInventoryTime("2026-12-03 04:01:41", "Asia/Shanghai", ""), "2026-12-03 04:01:41（原记录时间）");
+  // WordPress-local backup restore and database-default records cannot be distinguished by their wall time.
+  for (const siteZone of ["Asia/Shanghai", "America/Havana", "+00:00"]) {
+    assert.equal(formatInventoryTime("2026-12-03 04:01:41", siteZone, { labelUnzoned: true }), "2026-12-03 04:01:41（原记录时间）");
+  }
   assert.equal(formatInventoryTime("2026-12-03 04:01:41", "Asia/Shanghai"), "2026-12-03 04:01:41");
   const rows = buildImportPreviewRows([
     { assetNumber: "QA-1", name: "电脑", status: "active" },

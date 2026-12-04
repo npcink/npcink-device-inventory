@@ -5,18 +5,19 @@ const fixedOffset = /^([+-])(\d{2}):(\d{2})$/;
 export const formatInventoryTime = (
   value: string | undefined,
   siteTimezone: string,
-  sourceOffset?: string,
-  dateOnlyOutput = false
+  { labelUnzoned = false, dateOnlyOutput = false }: { labelUnzoned?: boolean; dateOnlyOutput?: boolean } = {}
 ) => {
   const text = value?.trim();
   if (!text) return "-";
   if (dateOnly.test(text)) return text;
   const normalized = text.replace(" ", "T");
-  if (wallTime.test(text) && !sourceOffset) {
+  // Unzoned ledger times can come from a backup or an earlier database clock.
+  if (wallTime.test(text)) {
     const raw = dateOnlyOutput ? text.slice(0, 10) : text;
-    return sourceOffset === "" ? `${raw}（原记录时间）` : raw;
+    return labelUnzoned ? `${raw}（原记录时间）` : raw;
   }
-  const date = new Date(wallTime.test(text) ? normalized + sourceOffset : normalized);
+  if (!/(?:Z|[+-]\d{2}:\d{2})$/i.test(normalized)) return text;
+  const date = new Date(normalized);
   if (Number.isNaN(date.getTime())) return text;
   const offset = fixedOffset.exec(siteTimezone);
   const instant = offset

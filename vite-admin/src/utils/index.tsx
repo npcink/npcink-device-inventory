@@ -10,7 +10,6 @@ type DataLocal = {
   rest_nonce?: string;
   ajax_url?: string;
   site_timezone?: string;
-  database_time_offset?: string;
   initial_assets?: InitialAssetsPayload | null;
 };
 
@@ -28,5 +27,4 @@ export const RestUrl = localizedData.rest_url || (Site ? `${Site}/wp-json/npcink
 export const RestNonce = localizedData.rest_nonce || "";
 export const AjaxUrl = localizedData.ajax_url || "";
 export const SiteTimezone = localizedData.site_timezone || "";
-export const DatabaseTimeOffset = localizedData.database_time_offset || "";
 export const InitialAssets = localizedData.initial_assets || null;

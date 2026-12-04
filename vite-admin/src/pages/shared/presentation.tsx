@@ -3,7 +3,7 @@ import { formatBytes } from "@/utils/hardwareAudit";
 import { AppleFilled, DesktopOutlined, WindowsFilled } from "@ant-design/icons";
 import { type ReactNode } from "react";
 import { ASSET_TYPES, DEFAULT_COMPUTER_DEVICE_TYPE, STATUS_OPTIONS } from "@/pages/shared/options";
-import { DatabaseTimeOffset, SiteTimezone } from "@/utils";
+import { SiteTimezone } from "@/utils";
 import { formatInventoryTime } from "@/pages/shared/inventoryTime";
 
 export const statusColor: Record<string, string> = {
@@ -24,9 +24,9 @@ export const optionLabel = (options: { label: string; value: string }[], value: 
   options.find((item) => item.value === value)?.label || value || "-";
 
 export const formatDate = (value?: string) => formatInventoryTime(value, SiteTimezone);
-export const formatDateOnly = (value?: string) => formatInventoryTime(value, SiteTimezone, undefined, true);
-export const formatLedgerDate = (value?: string) => formatInventoryTime(value, SiteTimezone, DatabaseTimeOffset);
-export const formatLedgerDateOnly = (value?: string) => formatInventoryTime(value, SiteTimezone, DatabaseTimeOffset, true);
+export const formatDateOnly = (value?: string) => formatInventoryTime(value, SiteTimezone, { dateOnlyOutput: true });
+export const formatLedgerDate = (value?: string) => formatInventoryTime(value, SiteTimezone, { labelUnzoned: true });
+export const formatLedgerDateOnly = (value?: string) => formatInventoryTime(value, SiteTimezone, { labelUnzoned: true, dateOnlyOutput: true });
 
 export const computerDeviceType = (value?: string) => {
   const normalized = String(value || "").trim();
