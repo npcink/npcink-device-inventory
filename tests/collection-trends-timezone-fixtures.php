@@ -255,8 +255,9 @@ npcink_trend_assert($ranges['2026-09-06']['end_utc'] === $ranges['2026-09-07']['
 $controller->collection_trends_for_date('2026-09-06', $santiago);
 npcink_trend_assert($observations->daily_count_args[1] === '2026-09-07 03:00:00', 'The filter end must also be exact when today has a skipped midnight.');
 
-$controller->collection_trends_for_date('2026-11-02', new DateTimeZone('America/Havana'));
+// Use an observed transition: tzdb 2026f canceled Cuba's planned fall-back for 2026-11-01.
+$controller->collection_trends_for_date('2025-11-03', new DateTimeZone('America/Havana'));
 $ranges = array_column($observations->daily_count_args[2], null, 'date');
-npcink_trend_assert($ranges['2026-11-01']['start_utc'] === '2026-11-01 04:00:00' && $ranges['2026-11-01']['end_utc'] === '2026-11-02 05:00:00', 'Both occurrences of midnight must belong to the same 25-hour day.');
+npcink_trend_assert($ranges['2025-11-02']['start_utc'] === '2025-11-02 04:00:00' && $ranges['2025-11-02']['end_utc'] === '2025-11-03 05:00:00', 'Both occurrences of midnight must belong to the same 25-hour day.');
 
 echo "Collection trend timezone fixture checks passed.\n";
