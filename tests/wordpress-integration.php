@@ -6,7 +6,7 @@ if (!defined('WP_CLI') || !WP_CLI || wp_get_environment_type() !== 'local' || ge
 
 function npcink_integration_assert($condition, $message) {
 	if (!$condition) {
-		throw new RuntimeException($message);
+		throw new RuntimeException(esc_html($message));
 	}
 }
 
@@ -423,6 +423,36 @@ try {
 	$future = $ingest->ingest($payload);
 	npcink_integration_assert(is_wp_error($future) && $future->get_error_code() === 'invalid_observation_time', 'Future timestamp accepted.');
 	echo "Real REST permissions, latest-two cursor SQL, rollback, archive race and clock validation passed.\n";
+	// Cross-version fallback must survive real SQL reads, locks and the unique claim index.
+	$sample = array('baseboard' => array('manufacturer' => 'Example', 'product' => 'Alpha', 'serial' => 'must-not-leak'),
+		'cpu' => array('brand' => 'QA CPU'), 'network' => array('identityInterfaces' => array(array('pnpDeviceId' => 'PCI\\TEST', 'permanentAddress' => '00:12:34:56:78:90'))));
+	$send = static function ($hardware, $version) use ($ingest) {
+		$collector = array('name' => 'integration', 'version' => $version, 'collected_at' => gmdate('c'));
+		$hardware['collection']['collector'] = $collector;
+		return $ingest->ingest(array('observation' => array(
+			'_npcink_device' => array('schema_version' => 5, 'observation_id' => wp_generate_uuid4(), 'collector' => $collector),
+			'asset' => array('hardware' => $hardware, 'summary' => array('device_model' => 'QA')),
+		)));
+	};
+	$original = $send($sample, '0.4.4');
+	npcink_integration_assert(!is_wp_error($original) && $original['data']['mode'] === 'created', 'Initial hardware registration failed.');
+	$original_id = (int) $original['data']['asset']['id'];
+	$asset_ids[] = $original_id;
+	$sample['baseboard']['manufacturer'] = 'Example Inc.';
+	$sample['hardwareUuid'] = wp_generate_uuid4();
+	$again = $send($sample, '0.4.7');
+	npcink_integration_assert(!is_wp_error($again) && $again['data']['mode'] === 'matched' && (int) $again['data']['asset']['id'] === $original_id, 'Vendor drift duplicated the asset.');
+	$sample['hardwareUuid'] = wp_generate_uuid4();
+	$blocked = $send($sample, '0.4.7');
+	npcink_integration_assert(is_wp_error($blocked) && $blocked->get_error_code() === 'identity_evidence_conflict' && $observations->list_for_asset($original_id, 1, 2)['total'] === 2, 'Shared board overrode UUID or wrote a third observation.');
+	wp_set_current_user(get_user_by('login', 'npcink-e2e-admin')->ID);
+	$history = $inventory_cli('identity ' . $original_id . ' --history')[0]['comparison'];
+	npcink_integration_assert($history['collectorVersions'] === array('0.4.7', '0.4.4') && $history['signals']['boardSerial'] === 'same', 'Cross-version CLI history failed.');
+	$pair = $inventory_cli('identity ' . $original_id . ' --compare=' . $second['id'])[0]['comparison'];
+	npcink_integration_assert($pair['signals']['boardSerial'] === 'unknown', 'Missing board cannot confirm a match.');
+	$simulated = $inventory_cli('identity ' . $original_id . ' --simulate')[0];
+	npcink_integration_assert($simulated['fallbackEvidence'] === 'none' && !$simulated['hasLegacyClaims'], 'Candidate search must exclude self.');
+	echo "Real cross-version reconciliation, conflict rollback and CLI diagnostics passed.\n";
 } finally {
 	global $wpdb;
 	foreach ($asset_ids as $id) {

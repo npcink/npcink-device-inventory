@@ -115,6 +115,22 @@ class Npcink_Device_Inventory_Facts
 		);
 	}
 
+	public static function identity_comparison($rows, $compare)
+	{
+		$service = new Npcink_Device_Inventory_Device_Identity_Service();
+		return array(
+			'otherAssetId' => $compare,
+			'collectorVersions' => array_map(static function ($row) {
+				$version = self::decode($row['hardware_json'])['collection']['collector']['version'] ?? null;
+				return is_string($version) && preg_match('/^[0-9]{1,4}(?:\.[0-9]{1,4}){1,3}$/D', $version) ? $version : null;
+			}, $rows),
+			'observedAt' => array_map(static function ($row) {
+				return $row['observed_at'] ? str_replace(' ', 'T', $row['observed_at']) . 'Z' : null;
+			}, $rows),
+			'signals' => count($rows) === 2 ? $service->compare_hardware(self::decode($rows[0]['hardware_json']), self::decode($rows[1]['hardware_json'])) : null,
+		);
+	}
+
 	public static function identities($rows, $repository)
 	{
 		$service = new Npcink_Device_Inventory_Device_Identity_Service();
@@ -128,8 +144,12 @@ class Npcink_Device_Inventory_Facts
 		}
 		$owners = array();
 		$registered = array();
+		$legacy = array();
 		foreach ($claims as $claim) {
 			$type = $claim['identity_type'];
+			if (in_array($type, array('device_uuid_v1', 'fallback_device_v1'), true)) {
+				$legacy[intval($claim['asset_id'])] = true;
+			}
 			if (!in_array($type, Npcink_Device_Inventory_Identity_Repository::ALLOWED_TYPES, true)) {
 				continue;
 			}
@@ -149,6 +169,7 @@ class Npcink_Device_Inventory_Facts
 			}
 			$result[] = array('assetId' => $id, 'assetNumber' => $row['asset_number'],
 				'observedAt' => $row['observed_at'] ? str_replace(' ', 'T', $row['observed_at']) . 'Z' : null,
+				'hasLegacyClaims' => isset($legacy[$id]),
 				'registered' => $registered[$id] ?? array(), 'observed' => $evidence);
 		}
 		return $result;

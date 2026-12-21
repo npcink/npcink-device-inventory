@@ -12,7 +12,7 @@
 | 一台设备或资料缺项 | `asset ID`、`quality` | 手工配置不证明已采集，缺项不等于设备故障。 |
 | 配置、部门、型号分布 | `hardware [ID]` | 字节除以 2³⁰ 得 GiB。同型号盘分别计块数和去重设备数。 |
 | 最近两次变化 | `changes [ID]` | `compared` 为空是证据不足。全站变化用 assetId 关联 collection 获取编号，不能按行序拼接。 |
-| 身份是否需要复查 | `identity [ID]` | `other` 是其他资产持有，不等于应合并或一定拒绝上传。不要索取原始标识。 |
+| 身份是否需要复查 | `identity [ID]` | `other` 是其他资产持有，不等于应合并或一定拒绝上传。不要索取原始标识。开发版支持 `identity ID --history`、`identity ID --compare=另一ID`。仅获准全站核对时用 `identity --simulate`，候选不等于确认。 |
 | 采购价、市场价、登记净值 | `value [ID]` | 包含自定义资产，登记值不等于当前估算值，未知不按零计。 |
 | 哪些电脑建议更新，为什么 | 仓库根目录执行 `node scripts/inventory-renewal.mjs --user=<管理员> --path=<WordPress目录>` | 本地 Node 22.22 或 24，要求同机可调用 wp。自动翻页，按站点日期和设置核算。候选不是淘汰决定。 |
 

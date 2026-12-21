@@ -49,12 +49,32 @@ class Npcink_Device_Inventory_Observation_Ingest_Service
 			);
 		}
 		$owner_ids = $this->matching_asset_ids($identities);
+		if ($owner_ids === null) {
+			return Npcink_Device_Inventory_V3_Response::error('observation_lookup_failed', 'Identity read failed.', 500);
+		}
 		if (count($owner_ids) > 1) {
 			return Npcink_Device_Inventory_V3_Response::error('identity_evidence_conflict', 'Hardware identity signals belong to different assets.', 409);
 		}
 		$asset_id = !empty($owner_ids) ? $owner_ids[0] : null;
+		$historical = false;
+		if (!$asset_id) {
+			$candidates = $this->device_identity->candidates($this->assets, array($observation_input['hardware']));
+			if ($candidates === null) {
+				return Npcink_Device_Inventory_V3_Response::error('observation_lookup_failed', 'Could not verify existing hardware.', 500);
+			}
+			if ($candidates[0]) {
+				if (count($candidates[0]) !== 1 || !$this->device_identity->corroborated($candidates[0][0]['comparison'])) {
+					return self::review_error();
+				}
+				$asset_id = $candidates[0][0]['assetId'];
+				$historical = true;
+			}
+		}
 		$mode = 'matched';
 		$asset = $asset_id ? $this->assets->find_by_id($asset_id) : null;
+		if ($asset_id && !$asset) {
+			return Npcink_Device_Inventory_V3_Response::error('identity_owner_unavailable', 'Identity owner unavailable.', 409);
+		}
 		if ($asset && isset($asset['status']) && $asset['status'] === 'deleted') {
 			return Npcink_Device_Inventory_V3_Response::error(
 				'asset_archived',
@@ -69,7 +89,7 @@ class Npcink_Device_Inventory_Observation_Ingest_Service
 
 		$created = false;
 		if ($asset) {
-			$asset = $this->lock_upload_asset($asset);
+			$asset = $this->lock_upload_asset($asset, $identities, $observation_input['hardware'], $historical);
 			if (is_wp_error($asset)) {
 				$this->rollback_transaction();
 				return $asset;
@@ -86,7 +106,7 @@ class Npcink_Device_Inventory_Observation_Ingest_Service
 
 		$claim_results = $this->identities->claim_many(
 			intval($asset['id']),
-			$this->claimable_identities(intval($asset['id']), $identities)
+			$created ? $identities : $this->claimable_identities(intval($asset['id']), $identities)
 		);
 		$claim_error = $this->claim_error($claim_results);
 		if ($claim_error) {
@@ -97,7 +117,7 @@ class Npcink_Device_Inventory_Observation_Ingest_Service
 		$conflict_owner_ids = $this->claim_conflict_owner_ids($claim_results);
 		if (!empty($conflict_owner_ids)) {
 			$this->rollback_transaction();
-			if (count($conflict_owner_ids) !== 1) {
+			if (!$created || count($conflict_owner_ids) !== 1) {
 				return Npcink_Device_Inventory_V3_Response::error('identity_evidence_conflict', 'Hardware identity signals belong to different assets.', 409);
 			}
 			$asset = $this->assets->find_by_id($conflict_owner_ids[0]);
@@ -113,7 +133,7 @@ class Npcink_Device_Inventory_Observation_Ingest_Service
 			}
 			$created = false;
 			$mode = 'matched_after_concurrent_claim';
-			$asset = $this->lock_upload_asset($asset);
+			$asset = $this->lock_upload_asset($asset, $identities, $observation_input['hardware'], false);
 			if (is_wp_error($asset)) {
 				$this->rollback_transaction();
 				return $asset;
@@ -217,7 +237,12 @@ class Npcink_Device_Inventory_Observation_Ingest_Service
 		return null;
 	}
 
-	private function lock_upload_asset($asset)
+	private static function review_error()
+	{
+		return Npcink_Device_Inventory_V3_Response::error('identity_evidence_conflict', 'Hardware identity requires administrator review.', 409);
+	}
+
+	private function lock_upload_asset($asset, $incoming, $hardware, $historical)
 	{
 		$asset = $this->assets->find_by_id_for_update(intval($asset['id']));
 		if (!$asset) {
@@ -225,6 +250,48 @@ class Npcink_Device_Inventory_Observation_Ingest_Service
 		}
 		if ($asset['status'] === 'deleted') {
 			return Npcink_Device_Inventory_V3_Response::error('asset_archived', 'Archived assets cannot receive device observations.', 409);
+		}
+		// Recheck under the row lock, including the concurrent first-upload retry.
+		$id = intval($asset['id']);
+		$claims = $this->identities->audit_claims(array($id => array()));
+		if ($claims === null) {
+			return Npcink_Device_Inventory_V3_Response::error('observation_lookup_failed', 'Identity read failed.', 500);
+		}
+		$owned = array();
+		foreach ($claims as $claim) {
+			$owned[$claim['identity_type']][] = $claim['identity_value'];
+		}
+		$uuid = array_column($incoming, 'value', 'type')['system_uuid_v2'] ?? null;
+		if ($uuid && !empty($owned['system_uuid_v2']) && !in_array($uuid, $owned['system_uuid_v2'], true)) {
+			return self::review_error();
+		}
+		$known_strong = false;
+		foreach ($incoming as $identity) {
+			if (!$this->is_weak_identity($identity) && in_array($identity['value'], $owned[$identity['type']] ?? array(), true)) {
+				$known_strong = true;
+			}
+		}
+		$introducing_uuid = $uuid && empty($owned['system_uuid_v2']);
+		if ($historical || ($asset['latest_observation_id'] && (!$known_strong || $introducing_uuid))) {
+			$latest = $this->observations->find_by_id($asset['latest_observation_id']);
+			$previous = json_decode($latest['hardware_json'] ?? '', true);
+			if (!is_array($previous) || intval($latest['asset_id']) !== $id) {
+				return self::review_error();
+			}
+			$comparison = $this->device_identity->compare_hardware($hardware, $previous);
+			if ($comparison['systemUuid'] === 'different' || (!$known_strong && $comparison['permanentPciMac'] === 'different')) {
+				return self::review_error();
+			}
+			if (!$known_strong && $introducing_uuid && $comparison['systemUuid'] !== 'same' && !$this->device_identity->corroborated($comparison)) {
+				return self::review_error();
+			}
+			if ($historical) {
+				// Never promote an unregistered/legacy snapshot into an authoritative owner.
+				$prior = $this->device_identity->identities(array('asset' => array('hardware' => $previous)));
+				if (!$this->device_identity->corroborated($comparison) || $this->matching_asset_ids($prior) !== array($id)) {
+					return self::review_error();
+				}
+			}
 		}
 		return $asset;
 	}
@@ -274,14 +341,16 @@ class Npcink_Device_Inventory_Observation_Ingest_Service
 	{
 		$strong_owner_ids = array();
 		$weak_owner_ids = array();
-		foreach ($identities as $identity) {
-			$asset_id = $this->identities->find_asset_id_by_identity($identity['type'], $identity['value']);
-			if ($asset_id) {
-				if ($this->is_weak_identity($identity)) {
-					$weak_owner_ids[] = intval($asset_id);
-				} else {
-					$strong_owner_ids[] = intval($asset_id);
-				}
+		// Never interpret a failed lookup or stale negative cache as a new device.
+		$claims = $this->identities->audit_claims(array(0 => $identities));
+		if ($claims === null) {
+			return null;
+		}
+		foreach ($claims as $claim) {
+			if ($claim['identity_type'] === 'baseboard_serial_v2') {
+				$weak_owner_ids[] = intval($claim['asset_id']);
+			} else {
+				$strong_owner_ids[] = intval($claim['asset_id']);
 			}
 		}
 

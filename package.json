@@ -10,7 +10,7 @@
     "check:asset-writes": "php tests/asset-write-fixtures.php",
     "check:device-upload": "php tests/device-upload-boundary-fixtures.php",
     "check:schema": "php tests/schema-fixtures.php",
-    "check:identity": "php tests/identity-contract-fixtures.php && php tests/identity-claim-fixtures.php && php tests/observation-ingest-fixtures.php",
+    "check:identity": "php tests/identity-contract-fixtures.php && php tests/identity-claim-fixtures.php && php tests/identity-preflight-fixtures.php",
     "check:windows-identity-probe": "node scripts/check-windows-hardware-identity-probe.mjs --self-test",
     "check:collection-trends": "php tests/collection-trends-timezone-fixtures.php && php tests/inventory-overview-fixtures.php",
     "check:client-tokens": "php tests/client-tokens-autoload-fixtures.php",

@@ -82,6 +82,9 @@ class Npcink_Device_Inventory_Cli
 	 * [--limit=<count>]
 	 * [--after=<id>]
 	 * [--through=<id>]
+	 * [--compare=<other-id>]
+	 * [--history]
+	 * [--simulate]
 	 */
 	public static function identity($args, $options)
 	{
@@ -152,6 +155,19 @@ class Npcink_Device_Inventory_Cli
 			$trends = Npcink_Device_Inventory_Collection_Service::trends($observations, $now->format('Y-m-d'), $now->getTimezone());
 			return is_wp_error($trends) ? null : array('nonArchivedComputers' => $coverage, 'nonArchivedAssetObservations' => $trends);
 		}
+		$compare = null;
+		$history = false;
+		$simulate = false;
+		if ($view === 'identity') {
+			$compare = isset($options['compare']) ? self::positive($options['compare']) : null;
+			$history = !empty($options['history']);
+			$simulate = !empty($options['simulate']);
+			unset($options['compare'], $options['history'], $options['simulate']);
+			if (($compare && ($id === null || $compare === self::positive($id) || $history || $simulate))
+				|| ($history && ($id === null || $simulate))) {
+				throw new InvalidArgumentException('Use one mode: ID --compare=OTHER_ID, ID --history or --simulate.');
+			}
+		}
 		if ($id !== null) {
 			if ($options) {
 				throw new InvalidArgumentException('Do not combine a single asset ID and pagination.');
@@ -179,6 +195,37 @@ class Npcink_Device_Inventory_Cli
 			$items = $facts::identities($page['items'], new Npcink_Device_Inventory_Identity_Repository());
 			if ($items === null) {
 				return null;
+			}
+			if ($compare || $history) {
+				$other = $compare
+					? $assets->inventory_page($compare - 1, $compare, 1, 'identity')
+					: $observations->comparison_page($after, $through, 1);
+				if ($other === null) {
+					return null;
+				}
+				if ($compare && !$other['items']) {
+					throw new InvalidArgumentException('Comparison asset not found.');
+				}
+				if ($items) {
+					$rows = $compare ? array_merge($page['items'], $other['items']) : $other['items'];
+					$items[0]['comparison'] = $facts::identity_comparison($rows, $compare);
+				}
+			} elseif ($simulate && $items) {
+				$service = new Npcink_Device_Inventory_Device_Identity_Service();
+				$targets = array();
+				foreach ($page['items'] as $row) {
+					$targets[$row['id']] = json_decode($row['hardware_json'] ?? '[]', true) ?: array();
+				}
+				$matches = $service->candidates($assets, $targets);
+				if ($matches === null) {
+					return null;
+				}
+				foreach ($items as $index => $item) {
+					$candidates = $matches[$item['assetId']];
+					$items[$index]['otherCandidates'] = $candidates;
+					$items[$index]['fallbackEvidence'] = !$candidates ? 'none'
+						: (count($candidates) === 1 && $service->corroborated($candidates[0]['comparison']) ? 'corroborated' : 'review');
+				}
 			}
 		} elseif ($view === 'planning') {
 			$items = array_map(array($facts, 'planning'), $page['items']);

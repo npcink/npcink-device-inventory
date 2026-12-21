@@ -18,6 +18,7 @@ wp npcink inventory overview --user=admin
 | `quality` | 资料缺哪几项？只要求在用电脑有责任人，不要求正金额；`missing` 是缺项列表，不打分。 |
 | `changes [42]` | 最近两次观测哪些字段可比且发生变化？按时间和观测 ID 倒序，仅比较两边皆有值的字段，容量用字节。省略 ID 扫描电脑列表。`observations` 不足两条或 `compared` 为空意味着证据不足，不是配置没变。 |
 | `hardware [42]` | 哪些设备满足配置要求？在本地按部门、状态、`ownerAssigned`、CPU、显卡和容量组合筛选。`hardware.disks` 保留同机多块同型号盘，按型号计块数、按 `assetId` 去重计台数。无型号的盘不能计入某型号；主板型号不回退到序列号，文件系统卷不作为物理盘。 |
+| `identity 42 --history` / `identity 42 --compare=201` / `identity --simulate` | 跨版本身份历史、两资产脱敏信号比较、只读候选模拟；见[身份核对边界](identity-cross-version-reconciliation.md)，不写台账。 |
 | `identity [42]` | `registered` 只含已认领 v2 类型和主标记；`observed` 用上传身份服务从最新关联观测重算，按条标记 `self`、`other` 或 `unclaimed`。可用 `ownerAssetId` 核对其他归属，含可能已归档的持有者。不返回原值或摘要。空证据不是无冲突，辅助身份被他机持有不等于上传必然失败，不能自动合并。 |
 | `value [42]` | 全部非归档资产的采购价、二手市场价、登记净值、配置模式及购置日期。日期仅接受年-月-日及可选时分秒形式，其他文本返回 null。`calculationInputs` 给出折旧月数、残值率（百分数），不触发旧令牌迁移。`configuredResidualMode=null` 表示未明确配置；手工零有效。`recordedFinancialResidualValue` 不是当前估算值，不能直接汇总为账面净值。 |
 

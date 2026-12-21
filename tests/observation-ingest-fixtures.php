@@ -50,6 +50,12 @@ class Npcink_Device_Inventory_Asset_Repository
 		$this->assets = $assets;
 	}
 
+	public $snapshots = array();
+	public function inventory_page($after, $through, $limit, $view)
+	{
+		return array('items' => $this->snapshots, 'pagination' => array('throughAssetId' => 11, 'nextAfterAssetId' => null));
+	}
+
 	public function find_by_id_for_update($id) { return $this->find_by_id($id); }
 
 	public function find_by_id($id)
@@ -121,6 +127,24 @@ class Npcink_Device_Inventory_Identity_Repository
 			return array_shift($this->claim_batches);
 		}
 		return array(npcink_ingest_claim(self::CLAIM_INSERTED, $asset_id));
+	}
+
+	public function audit_claims($observed)
+	{
+		$claims = array();
+		foreach ($observed[0] ?? array() as $identity) {
+			$id = $this->find_asset_id_by_identity($identity['type'], $identity['value']);
+			if ($id) {
+				$claims[] = array('identity_type' => $identity['type'], 'identity_value' => $identity['value'], 'asset_id' => $id);
+			}
+		}
+		foreach ($this->matched_asset_ids as $key => $id) {
+			if (isset($observed[$id])) {
+				list($type, $value) = explode(':', $key, 2);
+				$claims[] = array('identity_type' => $type, 'identity_value' => $value, 'asset_id' => $id, 'is_primary' => 0);
+			}
+		}
+		return $claims;
 	}
 
 	public function list_for_asset($asset_id)
@@ -200,11 +224,13 @@ class Npcink_Device_Inventory_Event_Service
 	}
 }
 
-class Npcink_Device_Inventory_Device_Identity_Service
+require_once __DIR__ . '/../includes/v3/services/class-npcink-device-inventory-device-identity-service.php';
+
+class Npcink_Fixture_Identity extends Npcink_Device_Inventory_Device_Identity_Service
 {
 	const TYPE = 'system_uuid_v2';
 
-	public function primary_identity()
+	public function primary_identity($payload = null)
 	{
 		return array(
 			'type' => self::TYPE,
@@ -214,29 +240,29 @@ class Npcink_Device_Inventory_Device_Identity_Service
 		);
 	}
 
-	public function identities()
+	public function identities($payload = null)
 	{
 		return array($this->primary_identity());
 	}
 
 }
 
-class Npcink_Missing_Device_Identity_Service extends Npcink_Device_Inventory_Device_Identity_Service
+class Npcink_Missing_Device_Identity_Service extends Npcink_Fixture_Identity
 {
-	public function identities()
+	public function identities($payload = null)
 	{
 		return array();
 	}
 
-	public function primary_identity()
+	public function primary_identity($payload = null)
 	{
 		return array('type' => '', 'value' => '', 'reason' => 'fixture_missing');
 	}
 }
 
-class Npcink_Multiple_Device_Identity_Service extends Npcink_Device_Inventory_Device_Identity_Service
+class Npcink_Multiple_Device_Identity_Service extends Npcink_Fixture_Identity
 {
-	public function identities()
+	public function identities($payload = null)
 	{
 		return array(
 			$this->primary_identity(),
@@ -245,9 +271,9 @@ class Npcink_Multiple_Device_Identity_Service extends Npcink_Device_Inventory_De
 	}
 }
 
-class Npcink_Repeated_Board_Identity_Service extends Npcink_Device_Inventory_Device_Identity_Service
+class Npcink_Repeated_Board_Identity_Service extends Npcink_Fixture_Identity
 {
-	public function identities()
+	public function identities($payload = null)
 	{
 		return array(
 			$this->primary_identity(),
@@ -342,7 +368,7 @@ $service = new Npcink_Device_Inventory_Observation_Ingest_Service(
 	$identities,
 	$observations,
 	$events,
-	new Npcink_Device_Inventory_Device_Identity_Service()
+	new Npcink_Fixture_Identity()
 );
 $result = $service->ingest(npcink_ingest_payload());
 npcink_ingest_assert(is_array($result), 'a concurrent claim must recover successfully');
@@ -365,7 +391,7 @@ $service = new Npcink_Device_Inventory_Observation_Ingest_Service(
 	$identities,
 	$observations,
 	$events,
-	new Npcink_Device_Inventory_Device_Identity_Service()
+	new Npcink_Fixture_Identity()
 );
 $result = $service->ingest(npcink_ingest_payload());
 npcink_ingest_assert($result instanceof WP_Error && $result->code === 'event_create_failed', 'audit failures must fail the ingest');
@@ -396,7 +422,7 @@ $service = new Npcink_Device_Inventory_Observation_Ingest_Service(
 	$identities,
 	$observations,
 	new Npcink_Device_Inventory_Event_Service(),
-	new Npcink_Device_Inventory_Device_Identity_Service()
+	new Npcink_Fixture_Identity()
 );
 $result = $service->ingest(npcink_ingest_payload());
 npcink_ingest_assert($result instanceof WP_Error && $result->code === 'asset_archived', 'archived assets must reject new observations');
@@ -456,7 +482,7 @@ $wpdb->on_start = function () use ($assets) { $assets->assets[11]['status'] = 'd
 $identities = new Npcink_Device_Inventory_Identity_Repository();
 $identities->matched_asset_id = 11;
 $observations = new Npcink_Device_Inventory_Observation_Repository();
-$service = new Npcink_Device_Inventory_Observation_Ingest_Service($assets, $identities, $observations, new Npcink_Device_Inventory_Event_Service(), new Npcink_Device_Inventory_Device_Identity_Service());
+$service = new Npcink_Device_Inventory_Observation_Ingest_Service($assets, $identities, $observations, new Npcink_Device_Inventory_Event_Service(), new Npcink_Fixture_Identity());
 $result = $service->ingest(npcink_ingest_payload());
 npcink_ingest_assert(is_wp_error($result) && $result->code === 'asset_archived', 'an archive committed after initial lookup must prevent upload');
 npcink_ingest_assert($observations->created_asset_ids === array(), 'an archived asset must not receive an observation');
@@ -483,7 +509,7 @@ $identities = new Npcink_Device_Inventory_Identity_Repository();
 $identities->matched_asset_id = 11;
 $observations = new Npcink_Device_Inventory_Observation_Repository();
 $events = new Npcink_Device_Inventory_Event_Service();
-$service = new Npcink_Device_Inventory_Observation_Ingest_Service($assets, $identities, $observations, $events, new Npcink_Device_Inventory_Device_Identity_Service());
+$service = new Npcink_Device_Inventory_Observation_Ingest_Service($assets, $identities, $observations, $events, new Npcink_Fixture_Identity());
 $payload = npcink_ingest_payload();
 $first = $service->ingest($payload);
 npcink_ingest_assert(!is_wp_error($first), 'current wrapped contract must be accepted');
@@ -504,4 +530,75 @@ npcink_ingest_assert($service->ingest(npcink_ingest_payload()['observation'])->c
 $bad_type = npcink_ingest_payload();
 $bad_type['observation']['asset']['summary']['memory_bytes'] = '16 GB';
 npcink_ingest_assert($service->ingest($bad_type)->code === 'invalid_observation_field', 'summary units and field types must be checked');
+// Use the real server calculator with synthetic cross-version observations.
+function npcink_cross_version($old, $new, $expected, $scenario, $registered = true, $duplicate = false)
+{
+	global $wpdb;
+	$wpdb = new Npcink_Ingest_Transaction_Fake_Wpdb();
+	$calculator = new Npcink_Device_Inventory_Device_Identity_Service();
+	$owner = npcink_ingest_asset_row(11, 'original');
+	$owner['latest_observation_id'] = 1;
+	$assets = new Npcink_Device_Inventory_Asset_Repository(array(11 => $owner));
+	$assets->snapshots[] = array('id' => 11, 'hardware_json' => json_encode($old));
+	if ($duplicate) {
+		$assets->snapshots[] = array('id' => 12, 'hardware_json' => json_encode($old));
+	}
+	$claims = new Npcink_Device_Inventory_Identity_Repository();
+	if ($registered) {
+		foreach ($calculator->identities(array('asset' => array('hardware' => $old))) as $identity) {
+			$claims->matched_asset_ids[$identity['type'] . ':' . $identity['value']] = 11;
+		}
+	}
+	$observations = new Npcink_Device_Inventory_Observation_Repository(array(1 => array('asset_id' => 11, 'hardware_json' => json_encode($old))));
+	$service = new Npcink_Device_Inventory_Observation_Ingest_Service($assets, $claims, $observations, new Npcink_Device_Inventory_Event_Service(), $calculator);
+	$payload = npcink_ingest_payload();
+	$payload['observation']['asset']['hardware'] = $new;
+	$payload['observation']['_npcink_device']['collector']['version'] = '0.4.7';
+	$result = $service->ingest($payload);
+	$actual = is_wp_error($result) ? $result->code : $result['data']['mode'];
+	npcink_ingest_assert($actual === $expected, $scenario . ': ' . $actual);
+	if (is_wp_error($result)) {
+		npcink_ingest_assert(!$claims->claimed_asset_ids && !$observations->created_asset_ids && count($assets->assets) === 1, 'Review must not write: ' . $scenario);
+	} elseif ($expected === 'matched') {
+		npcink_ingest_assert($observations->created_asset_ids === array(11), 'Wrong asset: ' . $scenario);
+	}
+}
+$board = array('baseboard' => array('manufacturer' => 'Example', 'product' => 'Alpha', 'serial' => 'TEST-123'));
+$nic = array('network' => array('identityInterfaces' => array(array('pnpDeviceId' => 'PCI\\TEST', 'permanentAddress' => '00:12:34:56:78:90'))));
+$cpu = array('cpu' => array('brand' => 'CPU 10'));
+$old = $board + $nic + $cpu;
+$changed = $old;
+$changed['baseboard']['manufacturer'] = 'Example Inc.';
+$review = 'identity_evidence_conflict';
+npcink_cross_version($old, $old, 'matched', 'version alone');
+npcink_cross_version($old, $changed, 'matched', 'vendor text drift, registered board and PCI');
+npcink_cross_version($old, $changed, $review, 'no verified previous owner', false);
+npcink_cross_version($old, $changed, $review, 'multiple candidates', true, true);
+npcink_cross_version($board, $changed, $review, 'serial alone is insufficient');
+$uuid = array('hardwareUuid' => '11223344-1234-4234-9234-000000000001');
+$other = array('hardwareUuid' => '11223344-1234-4234-9234-000000000002');
+npcink_cross_version($board, $other + $board, $review, 'new UUID cannot be bound by board alone');
+npcink_cross_version($uuid + $old, $other + $board, $review, 'shared board, different UUID');
+npcink_cross_version($uuid + $old, $other + $old, $review, 'PCI match cannot override UUID conflict');
+npcink_cross_version($uuid + $old, $uuid + $changed, 'matched', 'stable UUID');
+npcink_cross_version($uuid + $old, $board, 'matched', 'UUID temporarily absent');
+$generic = $old;
+unset($generic['baseboard']['serial']);
+$drift = $generic;
+$drift['cpu']['brand'] .= ' @ 2GHz';
+npcink_cross_version($generic, $drift, $review, 'only PCI remains after CPU text drift');
+$drift['network']['identityInterfaces'][0]['permanentAddress'] = '00:12:34:56:78:91';
+npcink_cross_version($generic, $drift, 'created', 'independent PC with same board model');
+npcink_cross_version($old, $cpu, 'missing_identity', 'CPU alone');
+// Legacy flat network rows are not permanent PCI evidence, even on the same board model.
+$legacy = $generic;
+$legacy['baseboard']['serial'] = 'Default string';
+$legacy['cpu']['brand'] = 'Older description';
+$legacy['network'] = array(array('mac' => '00-12-34-56-78-90', 'internal' => false, 'virtual' => false));
+npcink_cross_version($legacy, $generic, $review, 'legacy current address overlaps new permanent PCI address', false);
+$legacy['network'][0]['virtual'] = true;
+npcink_cross_version($legacy, $generic, 'created', 'virtual adapter is not a review signal', false);
+$legacy['network'][0]['virtual'] = false;
+$legacy['baseboard']['product'] = 'Unrelated';
+npcink_cross_version($legacy, $generic, 'created', 'current MAC alone is insufficient', false);
 echo "Observation ingest fixture checks passed.\n";

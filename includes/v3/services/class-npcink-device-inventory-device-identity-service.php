@@ -68,6 +68,131 @@ class Npcink_Device_Inventory_Device_Identity_Service
 		return $identities;
 	}
 
+	/** Compare independent facts without exposing identifiers or changing stored v2 keys. */
+	public function compare_hardware($left, $right)
+	{
+		return $this->compare_signals($this->signals($left), $this->signals($right));
+	}
+
+	private function compare_signals($a, $b)
+	{
+		$result = array();
+		// Older snapshots only recorded current addresses. A cross-source overlap
+		// can request review, never corroborate an ownership claim.
+		$overlap = array_unique(array_merge(
+			array_intersect($a['legacyMac'], $b['permanentPciMac']),
+			array_intersect($b['legacyMac'], $a['permanentPciMac'])
+		));
+		$result['legacyMacCount'] = count($overlap);
+		unset($a['legacyMac'], $b['legacyMac']);
+		$result['legacyMacOverlap'] = $overlap ? 'same' : 'unknown';
+		foreach ($a as $field => $values) {
+			if ($field === 'memorySerial' || $field === 'diskSerial') {
+				$result[$field . 'Count'] = count(array_intersect($values, $b[$field]));
+			}
+			$result[$field] = !$values || !$b[$field] ? 'unknown'
+				: (array_intersect($values, $b[$field]) ? 'same' : 'different');
+		}
+		return $result;
+	}
+
+	// Comparison only: never change a persisted v2 digest or use parts to claim an asset.
+	private function comparable_cpu($hardware)
+	{
+		$name = str_replace(array('®', '™', '(r)', '(tm)'), '', $this->processor_model($hardware));
+		return preg_replace('/^(?:[0-9]+(?:st|nd|rd|th) )?gen (?=intel core )/', '', $name);
+	}
+
+	private function component_serials($parts)
+	{
+		$serials = array();
+		foreach ((array) $parts as $part) {
+			if (!is_array($part)) {
+				continue;
+			}
+			$serial = $this->value($part['serialNum'] ?? '') ?: $this->value($part['serial'] ?? '');
+			if ($serial !== '') {
+				$serials[] = $serial;
+			}
+		}
+		return array_unique($serials);
+	}
+
+	private function signals($hardware)
+	{
+		$legacy = array();
+		foreach ((array) ($hardware['network'] ?? array()) as $index => $adapter) {
+			if (!is_int($index) || !is_array($adapter) || !empty($adapter['virtual']) || !empty($adapter['internal'])) {
+				continue;
+			}
+			$address = $this->mac($adapter['mac'] ?? '');
+			if ($address !== '') {
+				$legacy[] = $address;
+			}
+		}
+		$board = $hardware['baseboard'] ?? array();
+		$uuid = $this->value($hardware['hardwareUuid'] ?? '') ?: $this->value($hardware['system']['uuid'] ?? '');
+		// Only canonical UUIDs get separator tolerance. Never collapse arbitrary OEM text.
+		if (preg_match('/^([a-f0-9]{8})-([a-f0-9]{4})-([a-f0-9]{4})-([a-f0-9]{4})-([a-f0-9]{12})$/D', $uuid)) {
+			$uuid = str_replace('-', '', $uuid);
+		}
+		return array(
+			'systemUuid' => array_filter(array($uuid)),
+			'boardSerial' => array_filter(array($this->value($board['serial'] ?? '') ?: $this->value($board['serialNumber'] ?? ''))),
+			'boardModel' => array_filter(array($this->value($board['product'] ?? '') ?: $this->value($board['model'] ?? ''))),
+			'cpuModel' => array_filter(array($this->comparable_cpu($hardware))),
+			'memorySerial' => $this->component_serials($hardware['memory']['modules'] ?? $hardware['memory'] ?? array()),
+			'diskSerial' => $this->component_serials($hardware['disks'] ?? array()),
+			'permanentPciMac' => $this->permanent_pci_macs($hardware),
+			'legacyMac' => array_unique($legacy),
+		);
+	}
+
+	/** One bounded page at a time; a match here is not permission to claim an asset. */
+	public function candidates($assets, $targets)
+	{
+		$targets = array_map(array($this, 'signals'), $targets);
+		$matches = array_fill_keys(array_keys($targets), array());
+		$after = 0;
+		$through = 0;
+		do {
+			$page = $assets->inventory_page($after, $through, 25, 'identity');
+			if ($page === null) {
+				return null;
+			}
+			foreach ($page['items'] as $row) {
+				if (empty($row['hardware_json'])) {
+					continue;
+				}
+				$hardware = json_decode($row['hardware_json'], true);
+				if (!is_array($hardware)) {
+					return null;
+				}
+				$signals = $this->signals($hardware);
+				$id = intval($row['id']);
+				foreach ($targets as $target => $incoming) {
+					if ($target === $id || count($matches[$target]) >= 2) {
+						continue;
+					}
+					$comparison = $this->compare_signals($incoming, $signals);
+					if (($comparison['legacyMacOverlap'] === 'same' && $comparison['boardModel'] === 'same')
+						|| $comparison['systemUuid'] === 'same' || $comparison['boardSerial'] === 'same' || $comparison['permanentPciMac'] === 'same') {
+						$matches[$target][] = array('assetId' => $id, 'comparison' => $comparison);
+					}
+				}
+			}
+			$through = $page['pagination']['throughAssetId'];
+			$after = $page['pagination']['nextAfterAssetId'];
+		} while ($after !== null);
+		return $matches;
+	}
+
+	public function corroborated($comparison)
+	{
+		return $comparison['systemUuid'] !== 'different' && $comparison['boardSerial'] === 'same'
+			&& $comparison['boardModel'] === 'same' && $comparison['permanentPciMac'] === 'same';
+	}
+
 	private function identity($type, $prefix, $source, $confidence)
 	{
 		return array(
