@@ -93,6 +93,29 @@ run_wp core install \
   --skip-email
 run_wp plugin install /workspace/release/npcink-device-inventory.zip --activate
 
+echo "Checking read-only CLI authorization and empty-site output..."
+if run_wp npcink inventory overview >/dev/null 2>&1; then
+  echo "Inventory overview must reject a missing WordPress user." >&2
+  exit 1
+fi
+run_wp --user=npcink-e2e-admin npcink inventory overview | node -e '
+  const data = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+  const assert = require("node:assert/strict");
+  assert.equal(data.schemaVersion, 1);
+  assert.equal(data.nonArchivedComputers.total, 0);
+  assert.equal(data.nonArchivedAssetObservations.collection.length, 30);
+'
+
+for command in collection changes quality hardware identity value; do
+  run_wp --user=npcink-e2e-admin npcink inventory "$command" --limit=1 | node -e '
+    const data = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+    const assert = require("node:assert/strict");
+    assert.deepEqual(data.items, []);
+    assert.equal(data.pagination.nextAfterAssetId, null);
+  '
+done
+run_wp cli has-command 'npcink inventory asset'
+
 echo "Verifying admin labels with and without WordPress plugin language packs..."
 run_wp eval-file /workspace/tests/wordpress-admin-translations.php install-fixtures
 for locale in en_US fr_FR zh_CN zh_TW; do

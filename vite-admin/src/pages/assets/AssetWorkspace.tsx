@@ -193,7 +193,6 @@ export const AssetWorkspace = ({
           return;
         }
         invalidateAssetViews(queryClient);
-        queryClient.invalidateQueries(["v3-analysis-observations"]);
         setBulkModalOpen(false);
         setSelectedUuids(new Set());
         setBatchMode(false);

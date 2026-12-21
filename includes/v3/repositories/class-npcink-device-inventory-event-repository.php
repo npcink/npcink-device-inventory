@@ -62,6 +62,9 @@ class Npcink_Device_Inventory_Event_Repository
 		$table = Npcink_Device_Inventory_V3_Tables::events();
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery -- Plugin-owned event table queries are wrapped in the object cache.
 		$total = $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM %i WHERE asset_id = %d', $table, $asset_id));
+		if ($total === null || !empty($wpdb->last_error)) {
+			return null;
+		}
 		$items = $wpdb->get_results(
 			$wpdb->prepare(
 				'SELECT * FROM %i WHERE asset_id = %d ORDER BY created_at DESC, id DESC LIMIT %d OFFSET %d',
@@ -73,7 +76,10 @@ class Npcink_Device_Inventory_Event_Repository
 			ARRAY_A
 		);
 		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery
-		$result = array('items' => $items ?: array(), 'total' => intval($total), 'page' => $page, 'pageSize' => $page_size);
+		if (!is_array($items) || !empty($wpdb->last_error)) {
+			return null;
+		}
+		$result = array('items' => $items, 'total' => intval($total), 'page' => $page, 'pageSize' => $page_size);
 		wp_cache_set($cache_key, $result, self::CACHE_GROUP, self::CACHE_TTL);
 		return $result;
 	}
@@ -136,6 +142,9 @@ class Npcink_Device_Inventory_Event_Repository
 				$like
 			)
 		);
+		if ($total === null || !empty($wpdb->last_error)) {
+			return null;
+		}
 		$items = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT e.*, a.uuid AS asset_uuid, a.asset_number, a.name AS asset_name, a.asset_type, a.status, a.department, a.owner_name
@@ -168,7 +177,10 @@ class Npcink_Device_Inventory_Event_Repository
 		);
 		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery
 
-		$result = array('items' => $items ?: array(), 'total' => intval($total), 'page' => $page, 'pageSize' => $page_size);
+		if (!is_array($items) || !empty($wpdb->last_error)) {
+			return null;
+		}
+		$result = array('items' => $items, 'total' => intval($total), 'page' => $page, 'pageSize' => $page_size);
 		wp_cache_set($cache_key, $result, self::CACHE_GROUP, self::CACHE_TTL);
 		return $result;
 	}

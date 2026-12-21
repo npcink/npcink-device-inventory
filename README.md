@@ -15,11 +15,38 @@ Npcink Device Inventory 是一个 WordPress 设备资产管理插件，用于小
 当前工作区按单用户范围移除了旧迁移链、旧字段别名和旧导入形态，见
 [ADR-017](docs/decisions/ADR-017-remove-historical-compatibility.md)。
 
+## 只读巡检（WP-CLI）
+
+在启用插件的 WordPress 根目录执行。以下 `admin` 和 `42` 分别替换为当前站点的管理员登录名、上一步查到的数字资产 ID。多站点加 `--url=<目标站点>`。
+
+```sh
+wp npcink inventory overview --user=admin
+wp npcink inventory collection --limit=25 --user=admin
+wp npcink inventory asset 42 --user=admin
+wp npcink inventory quality --user=admin
+wp npcink inventory changes 42 --user=admin
+wp npcink inventory hardware --user=admin
+wp npcink inventory identity 42 --user=admin
+wp npcink inventory value --user=admin
+```
+
+输出 JSON。列表每页至多 25 条。`value` 包括未归档自定义资产，其他列表只查未归档电脑。`pagination.nextAfterAssetId` 不为 `null` 时，使用 `--after=<nextAfterAssetId> --through=<throughAssetId>` 继续，不要把第一页当成整站。总览的每日观测是次数而非设备数。只在受信任的运维环境使用，不授予 AI 通用服务器权限。详见[巡检边界与整改记录](docs/inventory-cli-review.md)。
+
+**更新候选**：在本仓库根目录、具有 WP-CLI 的受信任环境运行（本地 Node 22.22 或 24，无需安装前端依赖）：
+
+```sh
+node scripts/inventory-renewal.mjs --user=admin --path=/path/to/wordpress
+```
+
+这是本地分析脚本，不是第九条 WP 子命令，也不随插件 ZIP 单独提供。它自动读取 `hardware --planning` 各页，复用后台规则，输出候选、依据、估算净值和扫描范围。多站点仍需 `--url`。自然语言任务与安全边界见 [AI 操作指南](AGENTS.md)。
+
+后台入口：分析 → 硬件盘点 → 更新候选；电脑详情 → 硬件信息 → 最近两次采集对比；分析 → 盘点概览 → 导出硬件变化（可选字段）。
+
 ## 组成
 
 - `npcink-device-inventory.php`：WordPress 插件入口。
-- `admin/`：后台菜单、REST API、数据表读写、导入导出和设置。
-- `includes/`：插件加载器、激活/停用、当前数据库基线建表与校验。
+- `admin/`：后台菜单、资源加载与接口初始化。
+- `includes/`：插件生命周期、数据库、REST API、WP-CLI 和业务服务。
 - `vite-admin/`：后台 React 管理端，构建产物由插件后台加载。
 - `ele-rs/`：Rust/Tauri 设备采集与上传客户端。
 - `docs/`：数据模型、发布流程、验证记录和历史归档。
@@ -64,7 +91,7 @@ v3 使用统一资产模型，详细契约见 `docs/asset-data-model.md`。插�
 - `GET /wp-json/npcink-device-inventory/v1/backup`：在一个数据库一致性快照中导出所选备份区段。
 - `POST /wp-json/npcink-device-inventory/v1/backup-restore`：校验、预览或导入 JSON 备份。
 
-默认资产列表不含完整硬件快照；分析或需要硬件列的导出请传 `includeHardware=true`。详情、对照和 JSON 备份仍返回完整硬件。
+默认资产列表不含完整硬件快照；分析或需要硬件列的导出请传 `includeHardware=true`，电脑列表同时返回 `missingFields`。历史对照传 `changesOnly=true` 时只返回两次观测引用、可比字段与变化，不传时保留原始对照格式。
 
 插件设置保存在 `npcink_device_inventory_v3_options`。上传授权码保存在独立的非自动加载选项中。卸载时仅当设置中允许删除数据时，才会删除插件表和设置项。
 

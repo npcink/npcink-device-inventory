@@ -1,3 +1,5 @@
+import { fetchAssetComparison } from "@/services/analysis";
+import { describeChange } from "@/pages/shared/hardwareChanges";
 import {
   createAssetEvent,
   getAsset,
@@ -91,6 +93,10 @@ const DetailDrawerContent = ({
     initialData: initialAsset || undefined,
   });
   const asset = assetQuery.data || null;
+  const comparison = useQuery(["v3-analysis-observations", asset?.id], ({ signal }) => fetchAssetComparison(asset!.id, signal), {
+    enabled: enabled && isComputerAsset(asset) && asset?.status !== "deleted" && activeTab === "overview",
+    retry: false,
+  });
   const debugEnabled = enabled && isComputerAsset(asset) && activeTab === "debug";
   const settingsQuery = useQuery(["v3-settings"], getSettings, { enabled, staleTime: 60_000 });
   const identitiesQuery = useQuery(
@@ -332,6 +338,18 @@ const DetailDrawerContent = ({
               label: "硬件信息",
               children: (
                 <Space direction="vertical" size={12} className="npcink-v3-detail-stack">
+                  {asset.status !== "deleted" ? (
+                    <div>
+                      <Text strong>最近两次采集对比</Text>
+                      {comparison.isError ? <Alert type="error" message="硬件变化加载失败" action={<Button onClick={() => comparison.refetch()}>重试</Button>} /> :
+                        !comparison.data ? <Text type="secondary"> 正在核对…</Text> :
+                        comparison.data.observations.length < 2 ? <Text type="secondary"> 采集记录不足两次</Text> : <>
+                          <div><Text type="secondary">{formatDate(comparison.data.observations[1].observedAt)} → {formatDate(comparison.data.observations[0].observedAt)}</Text></div>
+                          {!comparison.data.compared.length ? "两次采集没有可比字段" : !comparison.data.changes.length ? "可比字段未发现变化" :
+                            comparison.data.changes.map(describeChange).map(diff => <div key={diff.field}>{diff.field}：{diff.before} → {diff.after}</div>)}
+                        </>}
+                    </div>
+                  ) : null}
                   <div className="npcink-v3-hardware-grid">
                     <div className="npcink-v3-hardware-card is-primary">
                       <span className="npcink-v3-hardware-label">CPU 型号</span>

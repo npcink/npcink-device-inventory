@@ -19,6 +19,9 @@ const entries = execFileSync("unzip", ["-Z1", zipPath], { encoding: "utf8" })
 const requiredEntries = [
   `${slug}/npcink-device-inventory.php`,
   `${slug}/includes/v3/class-npcink-device-inventory-v3-rest.php`,
+  `${slug}/includes/v3/class-npcink-device-inventory-cli.php`,
+  `${slug}/includes/v3/services/class-npcink-device-inventory-collection-service.php`,
+  `${slug}/includes/v3/services/class-npcink-device-inventory-facts.php`,
   `${slug}/admin/partials/npcink-device-inventory-admin-menu.php`,
   `${slug}/vite-admin/dist/index.js`,
   `${slug}/vite-admin/dist/index.css`,

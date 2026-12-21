@@ -53,8 +53,6 @@ export const DataToolsWorkspace = ({ onImportComplete }: { onImportComplete: (re
           queryClient.invalidateQueries(["v3-asset-identities"]);
           queryClient.invalidateQueries(["v3-asset-observations"]);
           queryClient.invalidateQueries(["v3-observations"]);
-          queryClient.invalidateQueries(["v3-analysis-observations"]);
-          queryClient.invalidateQueries(["v3-analysis-collection-trends"]);
           queryClient.invalidateQueries(["v3-settings"]);
         }}
       />

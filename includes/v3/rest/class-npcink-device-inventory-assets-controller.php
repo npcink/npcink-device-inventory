@@ -165,6 +165,7 @@ class Npcink_Device_Inventory_Assets_Controller
 			'callback' => array($this, 'get_comparison_observations'),
 			'permission_callback' => array($this, 'admin_permissions_check'),
 			'args' => array(
+				'changesOnly' => array('type' => 'boolean', 'default' => false),
 				'afterAssetId' => array('type' => 'integer', 'minimum' => 0, 'default' => 0),
 				'throughAssetId' => array('type' => 'integer', 'minimum' => 0, 'default' => 0),
 				'pageSize' => array('type' => 'integer', 'minimum' => 1, 'maximum' => 25, 'default' => 25),
@@ -177,6 +178,14 @@ class Npcink_Device_Inventory_Assets_Controller
 		$result = $this->observations->comparison_page($request->get_param('afterAssetId'), $request->get_param('throughAssetId'), $request->get_param('pageSize') ?: 25);
 		if ($result === null) {
 			return Npcink_Device_Inventory_V3_Response::error('analysis_query_failed', 'Failed to read comparison observations.', 500);
+		}
+		if ($request->get_param('changesOnly')) {
+			try {
+				$data = Npcink_Device_Inventory_Facts::changes($result);
+			} catch (UnexpectedValueException $error) {
+				return Npcink_Device_Inventory_V3_Response::error('analysis_record_invalid', 'Invalid observation data.', 500);
+			}
+			return rest_ensure_response(array('data' => $data, 'pagination' => $result['pagination']));
 		}
 		return rest_ensure_response(array(
 			'data' => array_map(function ($row) {
@@ -225,10 +234,19 @@ class Npcink_Device_Inventory_Assets_Controller
 				'include_deleted' => $request->get_param('includeDeleted'),
 			)
 		);
-		$items = array_map(array($this, 'format_asset'), $result['items']);
-		return rest_ensure_response(
-			Npcink_Device_Inventory_V3_Response::paginated($items, $result['page'], $result['pageSize'], $result['total'])
-		);
+		return $this->page_response($result, $include_hardware ? 'format_hardware_list_item' : 'format_asset');
+	}
+
+	private function format_hardware_list_item($row)
+	{
+		$item = $this->format_asset($row);
+		if ($item['assetType'] === 'computer') {
+			$row['observed_at'] = $row['latest_observed_at'] ?? null;
+			$quality = Npcink_Device_Inventory_Facts::quality($row, $item['metadata'], $item['latestObservation']['summary'], $item['latestObservation']['hardware']);
+			$item['missingFields'] = $quality['missing'];
+			$item['inventoryHardware'] = $quality['hardware'];
+		}
+		return $item;
 	}
 
 	public function create_item($request)
@@ -540,6 +558,9 @@ class Npcink_Device_Inventory_Assets_Controller
 			return $asset;
 		}
 		$items = $this->identities->list_for_asset(intval($asset['id']));
+		if ($items === null) {
+			return Npcink_Device_Inventory_V3_Response::error('inventory_query_failed', 'Failed to read asset identities.', 500);
+		}
 		return rest_ensure_response(array('data' => array_map(array($this, 'format_identity'), $items)));
 	}
 
@@ -550,10 +571,7 @@ class Npcink_Device_Inventory_Assets_Controller
 			return $asset;
 		}
 		$result = $this->observations->list_for_asset(intval($asset['id']), $request->get_param('page') ?: 1, $request->get_param('pageSize') ?: 20);
-		$items = array_map(array($this, 'format_observation'), $result['items']);
-		return rest_ensure_response(
-			Npcink_Device_Inventory_V3_Response::paginated($items, $result['page'], $result['pageSize'], $result['total'])
-		);
+		return $this->page_response($result, 'format_observation');
 	}
 
 	public function get_events($request)
@@ -563,10 +581,7 @@ class Npcink_Device_Inventory_Assets_Controller
 			return $asset;
 		}
 		$result = $this->events->list_for_asset(intval($asset['id']), $request->get_param('page') ?: 1, $request->get_param('pageSize') ?: 20);
-		$items = array_map(array($this, 'format_event'), $result['items']);
-		return rest_ensure_response(
-			Npcink_Device_Inventory_V3_Response::paginated($items, $result['page'], $result['pageSize'], $result['total'])
-		);
+		return $this->page_response($result, 'format_event');
 	}
 
 	public function get_all_events($request)
@@ -581,7 +596,19 @@ class Npcink_Device_Inventory_Assets_Controller
 				'search' => $request->get_param('search'),
 			)
 		);
-		$items = array_map(array($this, 'format_event'), $result['items']);
+		return $this->page_response($result, 'format_event');
+	}
+
+	private function page_response($result, $formatter)
+	{
+		if ($result === null) {
+			return Npcink_Device_Inventory_V3_Response::error('inventory_query_failed', 'Failed to read inventory records.', 500);
+		}
+		try {
+			$items = array_map(array($this, $formatter), $result['items']);
+		} catch (UnexpectedValueException $error) {
+			return Npcink_Device_Inventory_V3_Response::error('inventory_record_invalid', 'Invalid inventory data.', 500);
+		}
 		return rest_ensure_response(
 			Npcink_Device_Inventory_V3_Response::paginated($items, $result['page'], $result['pageSize'], $result['total'])
 		);
@@ -590,72 +617,13 @@ class Npcink_Device_Inventory_Assets_Controller
 	public function get_collection_trends($request)
 	{
 		$timezone = function_exists('wp_timezone') ? wp_timezone() : new DateTimeZone('UTC');
-		return rest_ensure_response(
-			array(
-				'data' => $this->collection_trends_for_date(current_time('Y-m-d'), $timezone),
-			)
-		);
+		$data = $this->collection_trends_for_date(current_time('Y-m-d'), $timezone);
+		return is_wp_error($data) ? $data : rest_ensure_response(array('data' => $data));
 	}
 
-	/**
-	 * Build the 30-day collection trend in the site timezone.
-	 * $today is a Y-m-d local calendar date; stored observed_at values stay UTC.
-	 */
 	public function collection_trends_for_date($today, $timezone)
 	{
-		$days = 30;
-		if (!$timezone instanceof DateTimeZone) {
-			$timezone = new DateTimeZone('UTC');
-		}
-		$utc = new DateTimeZone('UTC');
-		$today = is_string($today) ? $today : '';
-		$today_date = DateTimeImmutable::createFromFormat('!Y-m-d', $today, $utc);
-		if (!$today_date || $today_date->format('Y-m-d') !== $today) {
-			$today = (new DateTimeImmutable('now', $timezone))->format('Y-m-d');
-			$today_date = new DateTimeImmutable($today, $utc);
-		}
-		$start = $today_date->modify('-' . ($days - 1) . ' days');
-		// Enumerate calendar labels separately so a skipped midnight cannot shift later boundaries.
-		$boundaries = array();
-		for ($offset = 0; $offset <= $days; $offset++) {
-			$label = $start->modify('+' . $offset . ' days')->format('Y-m-d');
-			$boundary = new DateTimeImmutable($label . ' 00:00:00', $timezone);
-			$boundaries[] = array($label, $boundary->setTimezone($utc)->format('Y-m-d H:i:s'));
-		}
-		$day_ranges = array();
-		for ($offset = 0; $offset < $days; $offset++) {
-			$day_ranges[] = array(
-				'date' => $boundaries[$offset][0],
-				'start_utc' => $boundaries[$offset][1],
-				'end_utc' => $boundaries[$offset + 1][1],
-			);
-		}
-		$start_utc = $boundaries[0][1];
-		$end_utc = $boundaries[$days][1];
-		$counts_by_day = array();
-
-		foreach ($this->observations->daily_counts_between($start_utc, $end_utc, $day_ranges) as $row) {
-			$day = isset($row['day']) ? sanitize_text_field((string) $row['day']) : '';
-			if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $day)) {
-				$counts_by_day[$day] = intval(isset($row['count']) ? $row['count'] : 0);
-			}
-		}
-
-		$collection = array();
-		foreach ($day_ranges as $range) {
-			$day = $range['date'];
-			$collection[] = array(
-				'date' => $day,
-				'count' => isset($counts_by_day[$day]) ? $counts_by_day[$day] : 0,
-			);
-		}
-
-		return array(
-			'days' => $days,
-			'startDate' => $start->format('Y-m-d'),
-			'endDate' => $today,
-			'collection' => $collection,
-		);
+		return Npcink_Device_Inventory_Collection_Service::trends($this->observations, $today, $timezone);
 	}
 
 	public function create_event($request)

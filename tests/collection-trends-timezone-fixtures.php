@@ -133,6 +133,7 @@ class Npcink_Device_Inventory_Event_Service
 }
 
 require_once __DIR__ . '/../includes/v3/class-npcink-device-inventory-v3-response.php';
+require_once __DIR__ . '/../includes/v3/services/class-npcink-device-inventory-collection-service.php';
 require_once __DIR__ . '/../includes/v3/rest/class-npcink-device-inventory-assets-controller.php';
 require_once __DIR__ . '/../includes/v3/repositories/class-npcink-device-inventory-observation-repository.php';
 

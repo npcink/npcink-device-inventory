@@ -46,7 +46,7 @@ class Npcink_Device_Inventory_Asset_Repository
 					lo.observed_at AS latest_observed_at,
 					lo.source AS latest_observation_source
 				FROM %i a
-				LEFT JOIN %i lo ON lo.id = a.latest_observation_id
+				LEFT JOIN %i lo ON lo.id = a.latest_observation_id AND lo.asset_id = a.id
 				WHERE a.uuid = %s",
 				$assets_table,
 				$observations_table,
@@ -86,7 +86,7 @@ class Npcink_Device_Inventory_Asset_Repository
 					lo.observed_at AS latest_observed_at,
 					lo.source AS latest_observation_source
 				FROM %i a
-				LEFT JOIN %i lo ON lo.id = a.latest_observation_id
+				LEFT JOIN %i lo ON lo.id = a.latest_observation_id AND lo.asset_id = a.id
 				WHERE a.id = %d",
 				$assets_table,
 				$observations_table,
@@ -149,6 +149,75 @@ class Npcink_Device_Inventory_Asset_Repository
 		);
 		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		return $wpdb->last_error === '' && is_array($rows) ? $rows : null;
+	}
+
+	/** Aggregate only; do not load asset metadata or hardware for diagnostics. */
+	public function computer_coverage()
+	{
+		global $wpdb;
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- One live aggregate per explicit CLI invocation.
+		$row = $wpdb->get_row($wpdb->prepare(
+			"SELECT COUNT(*) AS total, COUNT(o.observed_at) AS collected
+			FROM %i a LEFT JOIN %i o ON o.id = a.latest_observation_id AND o.asset_id = a.id
+			WHERE a.asset_type = 'computer' AND a.status <> 'deleted'",
+			Npcink_Device_Inventory_V3_Tables::assets(), Npcink_Device_Inventory_V3_Tables::observations()
+		), ARRAY_A);
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		if (!empty($wpdb->last_error) || !isset($row['total'], $row['collected'])) {
+			return null;
+		}
+		$total = intval($row['total']);
+		$collected = intval($row['collected']);
+		return array('total' => $total, 'withObservation' => $collected, 'withoutObservation' => $total - $collected);
+	}
+
+	/** Keyset scan. The light projection never reads hardware or manual metadata. */
+	public function inventory_page($after, $through, $limit, $view)
+	{
+		global $wpdb;
+		$table = Npcink_Device_Inventory_V3_Tables::assets();
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Fresh bounded reads for explicit CLI requests.
+		$computers = $view === 'value' ? '' : " AND a.asset_type = 'computer'";
+		if (!$through) {
+			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed scope, not user SQL.
+			$through = intval($wpdb->get_var($wpdb->prepare("SELECT MAX(a.id) FROM %i a WHERE a.status <> 'deleted'{$computers}", $table)));
+			if ($wpdb->last_error) {
+				return null;
+			}
+		}
+		$limit = min(25, max(1, intval($limit)));
+		$fields = 'a.id, a.asset_number, a.department, a.status';
+		$params = array($table);
+		$join = '';
+		if ($view === 'value' || $view === 'planning') {
+			$fields .= ', a.asset_type, a.purchase_price, a.residual_value, a.financial_residual_value, a.metadata_json';
+		}
+		if ($view !== 'value') {
+			$join = ' LEFT JOIN %i o ON o.id = a.latest_observation_id AND o.asset_id = a.id';
+			$params[] = Npcink_Device_Inventory_V3_Tables::observations();
+			$fields .= ', o.observed_at';
+			if ($view === 'identity') {
+				$fields .= ', o.hardware_json';
+			} elseif ($view === 'planning') {
+				$fields .= ', o.summary_json, o.hardware_json';
+			} elseif ($view !== 'collection') {
+				$fields .= ', a.name, a.owner_name, a.metadata_json, o.summary_json, o.hardware_json';
+			}
+		}
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed projections and scope above.
+		$sql = "SELECT {$fields} FROM %i a{$join} WHERE a.status <> 'deleted'{$computers} AND a.id > %d AND a.id <= %d ORDER BY a.id ASC LIMIT %d";
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Identifiers and bounds are prepared.
+		$rows = $wpdb->get_results($wpdb->prepare($sql, array_merge($params, array($after, $through, $limit + 1))), ARRAY_A);
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		if ($wpdb->last_error || !is_array($rows)) {
+			return null;
+		}
+		$more = count($rows) > $limit;
+		$rows = array_slice($rows, 0, $limit);
+		return array('items' => $rows, 'pagination' => array(
+			'nextAfterAssetId' => $more ? intval(end($rows)['id']) : null,
+			'throughAssetId' => $through,
+		));
 	}
 
 	public function list_assets($args)
@@ -272,6 +341,9 @@ class Npcink_Device_Inventory_Asset_Repository
 			)
 		);
 
+		if ($total === null || !empty($wpdb->last_error)) {
+			return null;
+		}
 		$hardware_select = $include_hardware ? "\n\t\t\t\tlo.hardware_json AS latest_hardware_json," : '';
 		// phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter -- Only a fixed projection fragment is composed; prepare binds all external input.
 		$items = $wpdb->get_results(
@@ -283,7 +355,7 @@ class Npcink_Device_Inventory_Asset_Repository
 				lo.observed_at AS latest_observed_at,
 				lo.source AS latest_observation_source
 			FROM %i a
-			LEFT JOIN %i lo ON lo.id = a.latest_observation_id
+			LEFT JOIN %i lo ON lo.id = a.latest_observation_id AND lo.asset_id = a.id
 			WHERE (%s = '' OR a.asset_type = %s)
 			AND (%s = '' OR a.status = %s)
 			AND (%s = '1' OR a.status <> 'deleted')
@@ -418,8 +490,11 @@ class Npcink_Device_Inventory_Asset_Repository
 		);
 		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery
 
+		if (!is_array($items) || !empty($wpdb->last_error)) {
+			return null;
+		}
 		$result = array(
-			'items' => $items ?: array(),
+			'items' => $items,
 			'total' => intval($total),
 			'page' => $page,
 			'pageSize' => $page_size,

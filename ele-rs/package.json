@@ -20,7 +20,7 @@
   "devDependencies": {
     "@tauri-apps/cli": "2.11.4",
     "typescript": "^5.6.3",
-    "vite": "^8.2.1"
+    "vite": "^8.3.8"
   },
   "allowScripts": {
     "fsevents@2.3.3": true

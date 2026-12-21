@@ -298,6 +298,7 @@ function register_rest_route($namespace, $route, $args)
 }
 
 require_once __DIR__ . '/../includes/v3/class-npcink-device-inventory-v3-response.php';
+require_once __DIR__ . '/../includes/v3/services/class-npcink-device-inventory-collection-service.php';
 require_once __DIR__ . '/../includes/v3/rest/class-npcink-device-inventory-assets-controller.php';
 
 function npcink_asset_write_assert($condition, $message)

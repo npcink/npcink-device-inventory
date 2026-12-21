@@ -15,7 +15,6 @@ import type {
   BackupExportSection,
   BackupRestoreResult,
   ClientToken,
-  CollectionTrends,
   ComparisonObservationPage,
   CreatedClientToken,
   EventListParams,
@@ -32,7 +31,7 @@ const unwrapData = <T>(payload: DataEnvelope<T>): T => payload.data;
 
 export const getComparisonObservations = async (afterAssetId = 0, throughAssetId = 0, signal?: AbortSignal): Promise<ComparisonObservationPage> => {
   const response = await restInstance.get<ComparisonObservationPage>("/analysis/hardware-observations", {
-    params: { afterAssetId, throughAssetId, pageSize: 25 }, signal, showSuccessMessage: false,
+    params: { afterAssetId, throughAssetId, pageSize: 25, changesOnly: true }, signal, showSuccessMessage: false,
   } as RequestConfig);
   return response.data;
 };
@@ -185,14 +184,6 @@ export const getEvents = async (
     showSuccessMessage: false,
   } as RequestConfig);
   return response.data;
-};
-
-export const getCollectionTrends = async (): Promise<CollectionTrends> => {
-  const response = await restInstance.get<DataEnvelope<CollectionTrends>>(
-    "/analysis/collection-trends",
-    { showSuccessMessage: false } as RequestConfig
-  );
-  return unwrapData(response.data);
 };
 
 export const getSettings = async (): Promise<InventorySettings> => {

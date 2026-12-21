@@ -12,7 +12,7 @@
     "check:schema": "php tests/schema-fixtures.php",
     "check:identity": "php tests/identity-contract-fixtures.php && php tests/identity-claim-fixtures.php && php tests/observation-ingest-fixtures.php",
     "check:windows-identity-probe": "node scripts/check-windows-hardware-identity-probe.mjs --self-test",
-    "check:collection-trends": "php tests/collection-trends-timezone-fixtures.php",
+    "check:collection-trends": "php tests/collection-trends-timezone-fixtures.php && php tests/inventory-overview-fixtures.php",
     "check:client-tokens": "php tests/client-tokens-autoload-fixtures.php",
     "check:fixtures": "npm run check:backup-restore && npm run check:asset-search && npm run check:asset-writes && npm run check:device-upload && npm run check:schema && npm run check:identity && npm run check:windows-identity-probe && npm run check:lifecycle && npm run check:multisite-uninstall && npm run check:observation-repository && npm run check:asset-number-retry && npm run check:collection-trends && npm run check:client-tokens",
     "check:versions": "node scripts/check-version-contract.mjs",

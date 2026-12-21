@@ -16,28 +16,27 @@ export class AssetBatchLimitError extends Error {
 export const fetchAllAssets = async (params: AssetListParams = {}, { signal, maxAssets }: { signal?: AbortSignal; maxAssets?: number } = {}) => {
   const pageSize = params.includeHardware ? FULL_HARDWARE_PAGE_SIZE : 100;
   const limit = params.includeHardware ? Math.min(maxAssets ?? MAX_FULL_HARDWARE_ASSETS, MAX_FULL_HARDWARE_ASSETS) : maxAssets;
-  const validatePage = (result: Awaited<ReturnType<typeof getAssets>>) => {
+  const assets: Asset[] = [];
+  const seen = new Set<string>();
+  let expectedTotal: number | undefined;
+  for (let page = 1; ; page += 1) {
+    const result = await getAssets({ ...params, page, pageSize }, signal);
     const { totalItems, totalPages } = result?.pagination ?? {};
-    if (typeof totalItems !== "number" || !Number.isSafeInteger(totalItems) || totalItems < 0 ||
-        totalPages !== Math.ceil(totalItems / pageSize) || !Array.isArray(result?.data) || result.data.length > pageSize) {
+    if (!Number.isSafeInteger(totalItems) || totalItems < 0 || totalPages !== Math.ceil(totalItems / pageSize)) {
       throw new Error("资产列表分页响应无效，未生成不完整的结果。");
     }
-    if (limit !== undefined && (totalItems > limit || totalPages > Math.ceil(limit / pageSize))) {
-      throw new AssetBatchLimitError(limit);
+    if (limit !== undefined && totalItems > limit) throw new AssetBatchLimitError(limit);
+    expectedTotal ??= totalItems;
+    if (totalItems !== expectedTotal || result.pagination.page !== page || result.pagination.pageSize !== pageSize ||
+        !Array.isArray(result.data) || result.data.length !== Math.min(pageSize, totalItems - assets.length)) {
+      throw new Error("资产列表分页响应无效或数据已变化，请刷新后重试。");
     }
-  };
-  const first = await getAssets({ ...params, page: 1, pageSize }, signal);
-  validatePage(first);
-  const assets = [...first.data];
-  const totalPages = first.pagination.totalPages;
-  if (limit !== undefined && assets.length > limit) throw new AssetBatchLimitError(limit);
-  for (let nextPage = 2; nextPage <= totalPages; nextPage += 1) {
-    const next = await getAssets({ ...params, page: nextPage, pageSize }, signal);
-    validatePage(next);
-    assets.push(...next.data);
-    if (limit !== undefined && assets.length > limit) {
-      throw new AssetBatchLimitError(limit);
+    for (const asset of result.data) {
+      if (!asset?.uuid || seen.has(asset.uuid)) throw new Error("资产标识缺失或重复，请刷新后重试。");
+      seen.add(asset.uuid);
+      assets.push(asset);
     }
+    if (page >= totalPages) break;
   }
   return assets;
 };

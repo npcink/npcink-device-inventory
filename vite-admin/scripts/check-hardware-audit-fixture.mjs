@@ -85,6 +85,7 @@ try {
     await build({
       entryPoints: [path.join(root, modulePath)], outfile: path.join(outDir, `${moduleName}.cjs`),
       bundle: true, format: "cjs", platform: "node", jsx: "automatic",
+      mainFields: ["browser", "module", "main"],
       plugins: [{ name: "no-fixture-network", setup(builder) {
         builder.onResolve({ filter: /^@\/services\/v3$/ }, () => ({ path: "asset-api", namespace: "fixture" }));
         builder.onLoad({ filter: /.*/, namespace: "fixture" }, () => ({ contents: "export const getAssets = () => { throw new Error('Unexpected fixture network request'); };" }));
@@ -92,12 +93,24 @@ try {
     });
   }
   globalThis.window = {};
-  const { assetPurchaseDateText, calculatedFinancialResidualForAsset, effectiveFinancialResidualValue } = createRequire(import.meta.url)(path.join(outDir, "finance.cjs"));
-  const { assetMissingFields, assetValueSummary } = createRequire(import.meta.url)(path.join(outDir, "analysisData.cjs"));
+  const { renewalForAsset, assetPurchaseDateText, calculatedFinancialResidualForAsset, effectiveFinancialResidualValue } = createRequire(import.meta.url)(path.join(outDir, "finance.cjs"));
+  const { assetValueSummary, buildHardwareInventoryRows, buildHardwareQueryItems, filterHardwareQueryItems } = createRequire(import.meta.url)(path.join(outDir, "analysisData.cjs"));
   const { assetsToCsv, ASSET_EXPORT_FIELDS, csvCell, parseTabularText, buildImportPreviewRows } = createRequire(import.meta.url)(path.join(outDir, "tabular.cjs"));
   const { assetFormValuesToInput } = createRequire(import.meta.url)(path.join(outDir, "assetForm.cjs"));
   const { customAssetInfo } = createRequire(import.meta.url)(path.join(outDir, "assets.cjs"));
   const { clearObsoleteAssetListCache } = createRequire(import.meta.url)(path.join(outDir, "cache.cjs"));
+  const computers = [16, 8].map((gb, index) => ({
+    uuid: String(index), department: "设计部", status: "active", ownerName: index ? "" : "Demo",
+    inventoryHardware: { cpu: "Demo CPU", graphics: "", memoryBytes: gb * 1024 ** 3,
+      disks: Array(2 - index).fill({ model: "Demo SSD", sizeBytes: 250 * 1024 ** 3 }) },
+  }));
+  const [disks] = buildHardwareInventoryRows(computers, "disk");
+  assert.deepEqual([disks.componentCount, disks.assetCount], [3, 2]);
+  const filtered = filterHardwareQueryItems(buildHardwareQueryItems(computers), {
+    departments: ["设计部"], statuses: ["active"], cpuTerms: ["Demo"], graphicsTerms: [], minMemoryGb: 16, ownerKeyword: "",
+  });
+  const [subset] = buildHardwareInventoryRows(filtered.map(({ asset }) => asset), "disk");
+  assert.deepEqual([subset.componentCount, subset.assetCount, subset.percent], [2, 1, 100]);
   const stored = {
     "npcinkDeviceInventoryAssetList:computer": "obsolete",
     "npcinkDeviceInventoryAssetList:custom": "obsolete",
@@ -122,14 +135,11 @@ try {
   const financeSettings = { depreciationPeriodMonths: 60, defaultResidualRate: 5 };
   assert.equal(assetPurchaseDateText(financeAsset), "", "A registration date must never substitute for an unknown purchase date");
   assert.equal(calculatedFinancialResidualForAsset(financeAsset, financeSettings), null, "Unknown purchase dates cannot support depreciation estimates");
-  assert.deepEqual(assetMissingFields(financeAsset), [], "Zero money values do not make operational records incomplete");
   const retiredAsset = { ...financeAsset, status: "retired", ownerName: "" };
   assert.equal(effectiveFinancialResidualValue(retiredAsset, financeSettings), 0);
-  assert.deepEqual(assetMissingFields(retiredAsset), [], "Retired assets do not require an owner or a positive valuation");
   const datedAsset = { ...financeAsset, metadata: { purchase: { order_time: "2026-01-15" } } };
   assert.equal(assetPurchaseDateText(datedAsset), "2026-01-15", "Explicit purchase dates must survive unchanged");
   assert.equal(typeof calculatedFinancialResidualForAsset(datedAsset, financeSettings), "number");
-  assert(assetMissingFields({ ...financeAsset, ownerName: "" }).includes("责任人"), "An active asset without an owner must remain actionable");
   const manualZero = { ...financeAsset, metadata: { finance: { financial_residual_mode: "manual" } } };
   const autoZero = { ...financeAsset, metadata: { purchase: { order_time: "2010-01-01" }, finance: { financial_residual_mode: "auto" } } };
   const zeroResidualSettings = { ...financeSettings, defaultResidualRate: 0 };
@@ -139,6 +149,19 @@ try {
   assert.equal(effectiveFinancialResidualValue(manualZero, financeSettings), 0, "A manual zero must remain known");
   assert.equal(effectiveFinancialResidualValue(autoZero, zeroResidualSettings), 0, "Fully depreciated automatic zero must remain known");
   assert.equal(effectiveFinancialResidualValue({ ...financeAsset, financialResidualValue: 500 }, financeSettings), 500, "Historical positive entries must survive missing purchase dates");
+  const planning = { ...financeSettings, renewalAgeYears: 5, renewalMinMemoryGb: 8, renewalMinDiskGb: 256, renewalMaxResidualRate: 20 };
+  const review = (asset, memoryBytes = null, diskBytes = null) => renewalForAsset(
+    { ...asset, inventoryHardware: { memoryBytes, diskBytes } }, planning, new Date("2026-12-21T12:00:00Z"));
+  assert.deepEqual(review(financeAsset), { reasons: [], residual: null });
+  assert.deepEqual(review(manualZero).reasons, ["账面净值率 0%"]);
+  assert.deepEqual(review(retiredAsset, 1, 1).reasons, []);
+  assert.deepEqual(review({ ...manualZero, assetType: "custom" }, 1, 1).reasons, []);
+  assert.deepEqual(review({ ...financeAsset, financialResidualValue: 1000 }, 8 * 1024 ** 3, 250 * 1024 ** 3).reasons, ["账面净值率 20%"]);
+  assert.deepEqual(review({ ...financeAsset, status: "maintenance" }, 4 * 1024 ** 3, 128 * 1024 ** 3).reasons,
+    ["内存 4 GB", "硬盘 128 GB", "当前处于维护状态"]);
+  assert.deepEqual(review({ ...financeAsset, metadata: { purchase: { order_time: "2025-02-29" } } }), { reasons: [], residual: null });
+  assert.equal(review(autoZero).residual, 250);
+  assert.equal(review(autoZero).reasons.length, 2);
   const values = assetValueSummary(financeFacts, zeroResidualSettings);
   assert.equal(values.totalPurchase, 20000);
   assert.equal(values.totalResidual, 0);

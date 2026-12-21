@@ -2,9 +2,7 @@ import { HelpLabel } from "@/components/HelpLabel";
 import { Button, Empty, Input, InputNumber, Radio, Select, Table, Typography } from "antd";
 import type { ReactNode } from "react";
 import type { Asset } from "@/type/v3";
-import type { HardwareQueryItem, HardwareQueryState } from "./analysisTypes";
-import { AnalysisDistribution, type AnalysisDistributionRow } from "./AnalysisDistribution";
-
+import { HARDWARE_INVENTORY_OPTIONS, type HardwareInventoryKey, type HardwareInventoryRow, type HardwareQueryItem, type HardwareQueryState } from "./analysisTypes";
 const { Text, Title } = Typography;
 
 export interface HardwareQueryViewProps {
@@ -14,8 +12,11 @@ export interface HardwareQueryViewProps {
   departmentOptions: Array<{ label: string; value: string }>;
   graphicsOptions: Array<{ label: string; value: string }>;
   cpuOptions: Array<{ label: string; value: string }>;
-  conditions: string[];
-  tags: ReactNode[];
+  inventoryKey: HardwareInventoryKey | "devices" | "renewal";
+  visibleRows: HardwareInventoryRow[];
+  search: string;
+  onSearchChange: (value: string) => void;
+  onInventoryKeyChange: (value: HardwareInventoryKey | "devices" | "renewal") => void;
   loading: boolean;
   onQueryChange: (updater: (value: HardwareQueryState) => HardwareQueryState) => void;
   onReset: () => void;
@@ -33,8 +34,7 @@ export const HardwareQueryView = ({
   departmentOptions,
   graphicsOptions,
   cpuOptions,
-  conditions,
-  tags,
+  inventoryKey, visibleRows, search, onSearchChange, onInventoryKeyChange,
   loading,
   onQueryChange,
   onReset,
@@ -44,16 +44,14 @@ export const HardwareQueryView = ({
   statusLabel,
   formatDate,
 }: HardwareQueryViewProps) => {
+  const devices = inventoryKey === "devices" || inventoryKey === "renewal";
   const matchedAssets = matchedItems.map((item) => item.asset);
-  const departmentRows = Array.from(new Set(matchedItems.map((item) => item.asset.department || "未填写")))
-    .map((label) => ({ label, value: matchedItems.filter((item) => (item.asset.department || "未填写") === label).length }))
-    .sort((a, b) => b.value - a.value || a.label.localeCompare(b.label, "zh-CN"));
   return (
     <div className="npcink-v3-analysis-grid">
       <section className="npcink-v3-analysis-panel is-wide">
         <div className="npcink-v3-analysis-panel-head">
-          <div><Title level={4}><HelpLabel label="组合查询条件" description="不同字段之间为 AND；部门、状态、显卡和 CPU 的多个值在字段内部为 OR。" /></Title></div>
-          {conditions.length ? <Button onClick={onReset}>重置条件</Button> : null}
+          <div><Title level={4}><HelpLabel label={`筛选电脑（${matchedItems.length} / ${assetsCount}）`} description="不同字段之间为 AND；部门、状态、显卡和 CPU 的多个值在字段内部为 OR。" /></Title></div>
+          <Button onClick={onReset}>重置条件</Button>
         </div>
         <div className="npcink-v3-hardware-query-controls">
           <div><Text type="secondary">部门</Text><Select mode="multiple" allowClear showSearch placeholder="选择部门" options={departmentOptions} value={query.departments} onChange={(departments) => onQueryChange((value) => ({ ...value, departments }))} filterOption={(input, option) => String(option?.label || "").toLowerCase().includes(input.toLowerCase())} /></div>
@@ -65,37 +63,61 @@ export const HardwareQueryView = ({
           <div><Text type="secondary">最低内存</Text><InputNumber min={1} max={1024} placeholder="不限" addonAfter="GB" value={query.minMemoryGb} onChange={(value) => onQueryChange((queryValue) => ({ ...queryValue, minMemoryGb: value || undefined }))} /></div>
           <div><Text type="secondary">最低硬盘</Text><InputNumber min={1} max={16384} placeholder="不限" addonAfter="GB" value={query.minDiskGb} onChange={(value) => onQueryChange((queryValue) => ({ ...queryValue, minDiskGb: value || undefined }))} /></div>
         </div>
-        {tags.length ? <div className="npcink-v3-query-conditions">{tags}</div> : null}
-        <div className="npcink-v3-query-kpis">
-          <div><span>筛选范围</span><strong>{assetsCount} 台</strong></div>
-          <div><span>命中设备</span><strong>{matchedItems.length} 台</strong></div>
-          <div><span>涉及人员</span><strong>{new Set(matchedItems.map((item) => item.asset.ownerName.trim()).filter(Boolean)).size} 人</strong></div>
-          <div><span>涉及部门</span><strong>{new Set(matchedItems.map((item) => item.asset.department || "未填写")).size} 个</strong></div>
-        </div>
       </section>
-      <section className="npcink-v3-analysis-panel is-wide npcink-v3-query-distribution"><Title level={4}>命中部门分布</Title><AnalysisDistribution rows={departmentRows} onSelect={(row: AnalysisDistributionRow) => onOpenDrillDown(`${row.label}命中设备`, matchedItems.filter((item) => (item.asset.department || "未填写") === row.label).map((item) => item.asset))} emptyText="暂无命中部门" /></section>
       <section className="npcink-v3-analysis-panel is-wide">
-        <div className="npcink-v3-analysis-panel-head"><div><Title level={4}><HelpLabel label="命中人员与设备" description="点击资产编号可在当前分析页查看只读详情。" /></Title></div><Text type="secondary">共 {matchedItems.length} 台</Text></div>
-        <Table<HardwareQueryItem>
-          rowKey={(item) => item.asset.uuid}
-          size="middle"
-          loading={loading}
-          dataSource={matchedItems}
-          pagination={{ defaultPageSize: 10, responsive: true, showTotal: (total) => `共 ${total} 台` }}
-          columns={[
-            { title: "使用人", width: 120, render: (_value, item) => item.asset.ownerName || <Text type="secondary">未分配</Text> },
-            { title: "部门", width: 120, render: (_value, item) => item.asset.department || "未填写" },
-            { title: "资产", width: 110, render: (_value, item) => assetLink(item.asset, matchedAssets) },
-            { title: "显卡", dataIndex: "graphics", ellipsis: true },
-            { title: "CPU", dataIndex: "cpu", ellipsis: true },
-            { title: "配置", width: 150, render: (_value, item) => `${item.memoryGb > 0 ? `${Number(item.memoryGb.toFixed(1))} GB` : "-"} / ${item.diskGb > 0 ? `${Number(item.diskGb.toFixed(0))} GB` : "-"}` },
-            { title: "状态", width: 90, render: (_value, item) => statusLabel(item.asset.status) },
-            { title: "最后采集", width: 180, render: (_value, item) => formatDate(item.asset.latestObservation?.observedAt) },
-            { title: "操作", width: 80, fixed: "right", render: (_value, item) => <Button type="link" className="npcink-v3-link" onClick={() => onOpenAsset(item.asset, matchedAssets)}>查看</Button> },
-          ]}
-          scroll={{ x: 1040 }}
-          locale={{ emptyText: <Empty description="没有符合全部条件的电脑" /> }}
-        />
+        <div className="npcink-v3-analysis-panel-head">
+          <Radio.Group className="npcink-v3-hardware-inventory-tabs" aria-label="结果分类" value={inventoryKey}
+            onChange={(event) => onInventoryKeyChange(event.target.value)}>
+            <Radio.Button value="devices">设备明细</Radio.Button>
+            <Radio.Button value="renewal">更新候选</Radio.Button>
+            {HARDWARE_INVENTORY_OPTIONS.map(({ key, label }) => <Radio.Button key={key} value={key}>{label}</Radio.Button>)}
+          </Radio.Group>
+          {!devices ? <Input allowClear className="npcink-v3-hardware-inventory-search"
+            placeholder="搜索型号或容量" value={search} onChange={(event) => onSearchChange(event.target.value)} /> : null}
+        </div>
+        {inventoryKey === "renewal" ? <Text type="secondary">按当前筛选和设置阈值列出，仅供核对，不自动处置。</Text> : null}
+        {devices ? (
+          <Table<HardwareQueryItem>
+            rowKey={(item) => item.asset.uuid}
+            size="middle"
+            loading={loading}
+            dataSource={matchedItems}
+            pagination={{ defaultPageSize: 10, responsive: true, showTotal: (total) => `共 ${total} 台` }}
+            columns={[
+              { title: "使用人", width: 120, render: (_value, item) => item.asset.ownerName || <Text type="secondary">未分配</Text> },
+              { title: "部门", width: 120, render: (_value, item) => item.asset.department || "未填写" },
+              { title: "资产", width: 110, render: (_value, item) => assetLink(item.asset, matchedAssets) },
+              ...(inventoryKey === "renewal" ? [{ title: "候选依据", width: 220, render: (_: unknown, item: HardwareQueryItem) => item.candidate?.reasons.join("、") }] : []),
+              { title: "显卡", dataIndex: "graphics", ellipsis: true },
+              { title: "CPU", dataIndex: "cpu", ellipsis: true },
+              { title: "配置", width: 150, render: (_value, item) => `${item.memoryGb > 0 ? `${Number(item.memoryGb.toFixed(1))} GB` : "-"} / ${item.diskGb > 0 ? `${Number(item.diskGb.toFixed(0))} GB` : "-"}` },
+              { title: "状态", width: 90, render: (_value, item) => statusLabel(item.asset.status) },
+              { title: "最后采集", width: 180, render: (_value, item) => formatDate(item.asset.latestObservation?.observedAt) },
+              { title: "操作", width: 80, fixed: "right", render: (_value, item) => <Button type="link" className="npcink-v3-link" onClick={() => onOpenAsset(item.asset, matchedAssets)}>查看</Button> },
+            ]}
+            scroll={{ x: inventoryKey === "renewal" ? 1320 : 1040 }}
+            locale={{ emptyText: <Empty description="没有符合全部条件的电脑" /> }}
+          />
+        ) : <>
+          <Text type="secondary">显示 {visibleRows.length} 项，占比按筛选后的 {matchedItems.length} 台电脑计算。仅统计有型号或容量的记录。</Text>
+          <Table<HardwareInventoryRow>
+            rowKey="key"
+            size="middle"
+            loading={loading}
+            dataSource={visibleRows}
+            pagination={{ defaultPageSize: 20, responsive: true, showTotal: (total) => `共 ${total} 项` }}
+            columns={[
+              { title: inventoryKey === "memory" ? "整机容量" : "型号", dataIndex: "label", render: (value, row) => <Button type="link" className="npcink-v3-link npcink-v3-inventory-model-link" onClick={() => onOpenDrillDown(`${value} 设备`, row.assets)}>{value}</Button> },
+              { title: "补充信息", dataIndex: "detail", width: 220, render: (value) => value || <Text type="secondary">-</Text> },
+              ...(inventoryKey === "disk" ? [{ title: "硬盘数", dataIndex: "componentCount", width: 100, sorter: (a: HardwareInventoryRow, b: HardwareInventoryRow) => a.componentCount - b.componentCount }] : []),
+              { title: "设备数", dataIndex: "assetCount", width: 100, sorter: (a: HardwareInventoryRow, b: HardwareInventoryRow) => a.assetCount - b.assetCount },
+              { title: "设备占比", dataIndex: "percent", width: 120, render: (value: number) => `${value.toFixed(1)}%`, sorter: (a: HardwareInventoryRow, b: HardwareInventoryRow) => a.percent - b.percent },
+              { title: "操作", width: 100, render: (_value: unknown, row: HardwareInventoryRow) => <Button type="link" className="npcink-v3-link" onClick={() => onOpenDrillDown(`${row.label} 设备`, row.assets)}>查看设备</Button> },
+            ]}
+            scroll={{ x: 760 }}
+            locale={{ emptyText: <Empty description={search ? "没有匹配的硬件型号" : "暂无可统计的硬件"} /> }}
+          />
+        </>}
       </section>
     </div>
   );

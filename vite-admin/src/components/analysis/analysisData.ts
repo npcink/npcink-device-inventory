@@ -1,18 +1,7 @@
-import type { Asset, ComparisonObservation, InventorySettings } from "@/type/v3";
+import type { Asset, InventorySettings } from "@/type/v3";
 import { effectiveFinancialResidualValue } from "@/pages/shared/finance";
 import { formatMoney } from "@/pages/shared/presentation";
-import {
-  assetHardwareContext,
-  firstText,
-  formatBytes,
-  getArray,
-  getRecord,
-  hardwareDiskBytes,
-  hardwareMemoryBytes,
-  hardwareMemoryModules,
-  hardwareSummary,
-  toNumber,
-} from "@/utils/hardwareAudit";
+import { formatBytes } from "@/utils/hardwareAudit";
 import type { HardwareInventoryKey, HardwareInventoryRow, HardwareQueryItem, HardwareQueryState, HardwareTextMatchMode } from "./analysisTypes";
 
 export const hardwareInventoryGroupKey = (value: string) => value
@@ -20,15 +9,6 @@ export const hardwareInventoryGroupKey = (value: string) => value
   .replace(/[®™]/g, "")
   .replace(/\s+/g, " ")
   .trim();
-
-const assetPhysicalDisks = (asset: Asset) => {
-  const { hardware } = assetHardwareContext(asset);
-  return getArray(hardware.disks).length
-    ? getArray(hardware.disks)
-    : getArray(hardware.disk).length
-      ? getArray(hardware.disk)
-      : getArray(hardware.diskLayout);
-};
 
 export const buildHardwareInventoryRows = (assets: Asset[], kind: HardwareInventoryKey): HardwareInventoryRow[] => {
   const groups = new Map<string, { label: string; detail: string; componentCount: number; assets: Map<string, Asset> }>();
@@ -44,30 +24,16 @@ export const buildHardwareInventoryRows = (assets: Asset[], kind: HardwareInvent
   };
 
   assets.forEach((asset) => {
-    const context = assetHardwareContext(asset);
-    if (kind === "cpu") {
-      add(asset, context.extracted.cpu);
-      return;
+    const hw = asset.inventoryHardware!;
+    if (kind === "cpu") add(asset, hw.cpu);
+    if (kind === "memory" && hw.memoryBytes) add(asset, formatBytes(hw.memoryBytes), "整机总容量");
+    if (kind === "baseboard" && hw.boardModel) {
+      const { boardManufacturer: maker, boardModel: model } = hw;
+      add(asset, model.toLowerCase().includes(maker.toLowerCase()) ? model : `${maker} ${model}`);
     }
-    if (kind === "memory") {
-      const bytes = hardwareMemoryBytes(asset);
-      if (bytes > 0) add(asset, formatBytes(bytes), "整机总容量");
-      return;
-    }
-    if (kind === "baseboard") {
-      const board = getRecord(context.hardware.baseboard);
-      const model = firstText(board.model, board.product, context.extracted.baseboard);
-      const manufacturer = firstText(board.manufacturer);
-      const includesManufacturer = manufacturer && model.toLowerCase().includes(manufacturer.toLowerCase());
-      add(asset, includesManufacturer ? model : [manufacturer, model].filter(Boolean).join(" ") || context.extracted.baseboard);
-      return;
-    }
-    assetPhysicalDisks(asset).forEach((disk) => {
-      const model = firstText(disk.name, disk.model, disk.device);
-      const media = firstText(disk.type, disk.mediaType);
-      const capacity = toNumber(disk.size) > 0 ? formatBytes(disk.size) : "";
-      const connection = firstText(disk.interfaceType, disk.interface);
-      add(asset, model, [media, capacity, connection].filter(Boolean).join(" · "));
+    if (kind === "disk") hw.disks.forEach((disk) => {
+      const capacity = disk.sizeBytes ? formatBytes(disk.sizeBytes) : "";
+      add(asset, disk.model, [disk.media, capacity, disk.interface].filter(Boolean).join(" · "));
     });
   });
 
@@ -102,14 +68,9 @@ export const hardwareTextMatches = (value: string, terms: string[], mode: Hardwa
 };
 
 export const buildHardwareQueryItems = (assets: Asset[]): HardwareQueryItem[] => assets.map((asset) => {
-  const context = assetHardwareContext(asset);
-  return {
-    asset,
-    cpu: context.extracted.cpu || "",
-    graphics: context.extracted.graphics || "",
-    memoryGb: hardwareMemoryBytes(asset) / (1024 ** 3),
-    diskGb: hardwareDiskBytes(asset) / (1024 ** 3),
-  };
+  const hw = asset.inventoryHardware!;
+  return { asset, cpu: hw.cpu, graphics: hw.graphics,
+    memoryGb: (hw.memoryBytes ?? 0) / (1024 ** 3), diskGb: (hw.diskBytes ?? 0) / (1024 ** 3) };
 });
 
 export const filterHardwareQueryItems = (items: HardwareQueryItem[], query: HardwareQueryState) => items.filter((item) => {
@@ -124,46 +85,6 @@ export const filterHardwareQueryItems = (items: HardwareQueryItem[], query: Hard
   if (query.minDiskGb && item.diskGb < query.minDiskGb * 0.92) return false;
   return true;
 });
-
-export const observationCapacityBytes = (observation: ComparisonObservation, kind: "memory" | "disk") => {
-  const summaryKey = kind === "memory" ? "memory_bytes" : "disk_bytes";
-  const summaryBytes = toNumber(observation.summary[summaryKey]);
-  if (summaryBytes > 0) return summaryBytes;
-  const candidates = kind === "memory"
-    ? [hardwareMemoryModules(observation.hardware)]
-    : [observation.hardware.disks, observation.hardware.disk, observation.hardware.diskLayout];
-  const items = candidates.map(getArray).find((value) => value.length) || [];
-  return items.reduce((total, item) => total + toNumber(item.size), 0);
-};
-
-export const observationComparableFields = (observation: ComparisonObservation) => {
-  const extracted = hardwareSummary(getRecord(observation.summary), getRecord(observation.hardware));
-  const memoryBytes = observationCapacityBytes(observation, "memory");
-  const diskBytes = observationCapacityBytes(observation, "disk");
-  return {
-    "操作系统": extracted.platform,
-    "CPU": extracted.cpu,
-    "内存": memoryBytes > 0 ? formatBytes(memoryBytes) : "",
-    "硬盘": diskBytes > 0 ? formatBytes(diskBytes) : "",
-    "主板/机型": firstText(extracted.baseboard, extracted.deviceModel),
-    "显卡": extracted.graphics,
-  };
-};
-
-export const assetMissingFields = (asset: Asset): string[] => {
-  const context = assetHardwareContext(asset);
-  const checks = [
-    { label: "资产编号", complete: Boolean(asset.assetNumber.trim()) },
-    { label: "资产名称", complete: Boolean(asset.name.trim()) },
-    { label: "具体部门", complete: Boolean(asset.department.trim() && !["未分配", "默认"].includes(asset.department.trim())) },
-    ...(asset.status === "active" ? [{ label: "责任人", complete: Boolean(asset.ownerName.trim()) }] : []),
-    { label: "采集快照", complete: Boolean(asset.latestObservation?.observedAt) },
-    { label: "CPU", complete: Boolean(context.extracted.cpu) },
-    { label: "内存", complete: hardwareMemoryBytes(asset) > 0 },
-    { label: "硬盘", complete: hardwareDiskBytes(asset) > 0 },
-  ];
-  return checks.filter((check) => !check.complete).map((check) => check.label);
-};
 
 export const assetValueSummary = (assets: Asset[], settings?: InventorySettings) => {
   let totalPurchase = 0;

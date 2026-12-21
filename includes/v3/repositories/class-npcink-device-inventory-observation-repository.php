@@ -50,7 +50,7 @@ class Npcink_Device_Inventory_Observation_Repository
 			}
 		}
 		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-		return array('items' => $items ?: array(), 'pagination' => array(
+		return array('assetIds' => array_map('intval', $ids), 'items' => $items ?: array(), 'pagination' => array(
 			'nextAfterAssetId' => $has_more ? intval(end($ids)) : null,
 			'throughAssetId' => intval($through_asset_id),
 		));
@@ -222,6 +222,9 @@ class Npcink_Device_Inventory_Observation_Repository
 		$table = Npcink_Device_Inventory_V3_Tables::observations();
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery -- Plugin-owned observation table queries are wrapped in the object cache.
 		$total = $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM %i WHERE asset_id = %d', $table, $asset_id));
+		if ($total === null || !empty($wpdb->last_error)) {
+			return null;
+		}
 		$items = $wpdb->get_results(
 			$wpdb->prepare(
 				'SELECT * FROM %i WHERE asset_id = %d ORDER BY observed_at DESC, id DESC LIMIT %d OFFSET %d',
@@ -234,7 +237,10 @@ class Npcink_Device_Inventory_Observation_Repository
 		);
 		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery
 
-		$result = array('items' => $items ?: array(), 'total' => intval($total), 'page' => $page, 'pageSize' => $page_size);
+		if (!is_array($items) || !empty($wpdb->last_error)) {
+			return null;
+		}
+		$result = array('items' => $items, 'total' => intval($total), 'page' => $page, 'pageSize' => $page_size);
 		wp_cache_set($cache_key, $result, self::CACHE_GROUP, self::CACHE_TTL);
 		return $result;
 	}
@@ -322,7 +328,10 @@ class Npcink_Device_Inventory_Observation_Repository
 			// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery
 		}
 
-		$result = $rows ?: array();
+		if (!is_array($rows) || !empty($wpdb->last_error)) {
+			return null;
+		}
+		$result = $rows;
 		wp_cache_set($cache_key, $result, self::CACHE_GROUP, self::CACHE_TTL);
 		return $result;
 	}

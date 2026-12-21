@@ -99,6 +99,12 @@ class Npcink_Device_Inventory_V3_Tables
 	public static function options()
 	{
 		self::migrate_client_tokens();
+		return self::read_options();
+	}
+
+	/** Read-only commands must not trigger legacy token migration. */
+	public static function read_options()
+	{
 		$options = get_option(self::OPTION);
 		if (!is_array($options)) {
 			$options = array();

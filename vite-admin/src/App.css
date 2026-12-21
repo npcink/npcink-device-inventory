@@ -112,25 +112,27 @@
   margin: 0 0 2px;
 }
 
-.npcink-v3-analysis-tabs > .ant-tabs-nav {
-  margin: 0;
-}
-
-.npcink-v3-analysis-subnav {
+.npcink-v3-analysis-actions {
   display: flex;
   align-items: center;
-  min-height: 52px;
-  margin-bottom: 16px;
-  padding: 10px 14px;
-  border: 1px solid #e4e7ec;
-  border-top: 0;
-  border-radius: 0 0 10px 10px;
-  background: #f8fafc;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 
-.npcink-v3-analysis-subnav .ant-radio-group {
-  display: flex;
-  flex-wrap: wrap;
+.npcink-v3-analysis-actions select {
+  min-width: 136px;
+  min-height: 36px;
+  border-color: #d9dee7;
+  border-radius: 8px;
+}
+
+.npcink-v3-analysis-workspace .npcink-v3-section-header {
+  margin-bottom: 0;
+  gap: 12px;
+}
+
+.npcink-v3-analysis-workspace .npcink-v3-simple-kpis {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 188px), 1fr));
 }
 
 .npcink-v3-analysis-grid {
@@ -171,40 +173,6 @@
 .npcink-v3-analysis-panel-head > strong {
   color: #1d4ed8;
   font-size: 22px;
-}
-
-.npcink-v3-analysis-trend {
-  display: grid;
-  grid-template-columns: repeat(30, minmax(5px, 1fr));
-  align-items: end;
-  gap: 5px;
-  height: 190px;
-  margin-top: 18px;
-  padding-top: 10px;
-  border-bottom: 1px solid #d9dee7;
-}
-
-.npcink-v3-analysis-trend > div {
-  position: relative;
-  display: flex;
-  align-items: flex-end;
-  height: 100%;
-}
-
-.npcink-v3-analysis-trend i {
-  width: 100%;
-  min-height: 1px;
-  border-radius: 4px 4px 0 0;
-  background: #4f6bed;
-}
-
-.npcink-v3-analysis-trend span {
-  position: absolute;
-  bottom: -24px;
-  left: 0;
-  color: #667085;
-  font-size: 11px;
-  white-space: nowrap;
 }
 
 .npcink-v3-analysis-distribution {
@@ -274,21 +242,6 @@
   font-size: 24px;
 }
 
-.npcink-v3-threshold-summary {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 16px;
-}
-
-.npcink-v3-threshold-summary span {
-  padding: 6px 10px;
-  border-radius: 999px;
-  color: #475467;
-  background: #f0f3f8;
-  font-size: 13px;
-}
-
 .npcink-v3-settings-grid-four {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   margin-top: 16px;
@@ -329,51 +282,6 @@
   justify-self: start;
 }
 
-.npcink-v3-query-conditions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 18px;
-  padding-top: 16px;
-  border-top: 1px solid #edf0f5;
-}
-
-.npcink-v3-query-conditions .ant-tag {
-  margin: 0;
-}
-
-.npcink-v3-query-kpis {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 1px;
-  margin: 18px -18px -18px;
-  overflow: hidden;
-  border-top: 1px solid #e4e7ec;
-  border-radius: 0 0 10px 10px;
-  background: #e4e7ec;
-}
-
-.npcink-v3-query-kpis > div {
-  display: grid;
-  gap: 4px;
-  padding: 14px 18px;
-  background: #f8fafc;
-}
-
-.npcink-v3-query-kpis span {
-  color: #667085;
-  font-size: 13px;
-}
-
-.npcink-v3-query-kpis strong {
-  color: #111827;
-  font-size: 22px;
-}
-
-.npcink-v3-query-distribution .npcink-v3-analysis-distribution {
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-}
-
 .npcink-v3-hardware-inventory-search {
   width: 260px;
 }
@@ -381,11 +289,6 @@
 .npcink-v3-hardware-inventory-tabs {
   display: flex;
   flex-wrap: wrap;
-  margin-top: 18px;
-}
-
-.npcink-v3-hardware-inventory-kpis {
-  margin-top: 18px;
 }
 
 .npcink-v3-inventory-model-link {
@@ -2500,20 +2403,12 @@
     grid-template-columns: 1fr;
   }
 
-  .npcink-v3-analysis-trend {
-    gap: 2px;
-  }
-
   .npcink-v3-hardware-query-controls {
     grid-template-columns: 1fr;
   }
 
   .npcink-v3-hardware-inventory-search {
     width: 100%;
-  }
-
-  .npcink-v3-query-kpis {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .npcink-v3-analysis-panel-head {

@@ -76,6 +76,28 @@ class Npcink_Device_Inventory_Identity_Repository
 		);
 	}
 
+	/** Fetch registrations and possible other owners in one read per bounded page. */
+	public function audit_claims($observed)
+	{
+		global $wpdb;
+		if (!$observed) {
+			return array();
+		}
+		$params = array_merge(array(Npcink_Device_Inventory_V3_Tables::identities()), array_keys($observed));
+		$where = array('asset_id IN (' . implode(',', array_fill(0, count($observed), '%d')) . ')');
+		foreach ($observed as $identities) {
+			foreach ($identities as $identity) {
+				$where[] = '(identity_type = %s AND identity_value = %s)';
+				$params[] = $identity['type'];
+				$params[] = $identity['value'];
+			}
+		}
+		$sql = 'SELECT asset_id, identity_type, identity_value, is_primary FROM %i WHERE ' . implode(' OR ', $where) . ' ORDER BY id';
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Current claims only, fixed placeholders above.
+		$rows = $wpdb->get_results($wpdb->prepare($sql, $params), ARRAY_A);
+		return $wpdb->last_error || !is_array($rows) ? null : $rows;
+	}
+
 	public function list_for_asset($asset_id)
 	{
 		global $wpdb;
@@ -101,8 +123,11 @@ class Npcink_Device_Inventory_Identity_Repository
 				$asset_id
 			),
 			ARRAY_A
-		) ?: array();
+		);
 		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery
+		if (!is_array($items) || !empty($wpdb->last_error)) {
+			return null;
+		}
 		wp_cache_set($cache_key, $items, self::CACHE_GROUP, self::CACHE_TTL);
 		return $items;
 	}

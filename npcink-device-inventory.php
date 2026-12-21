@@ -122,6 +122,14 @@ function npcink_device_inventory_run()
 }
 npcink_device_inventory_run();
 
+if (defined('WP_CLI') && WP_CLI && class_exists('WP_CLI')) {
+	require_once __DIR__ . '/includes/v3/class-npcink-device-inventory-cli.php';
+	foreach (array('overview', 'collection', 'asset', 'quality', 'changes', 'hardware', 'identity', 'value') as $npcink_inventory_command) {
+		WP_CLI::add_command('npcink inventory ' . $npcink_inventory_command, array('Npcink_Device_Inventory_Cli', $npcink_inventory_command));
+	}
+	unset($npcink_inventory_command);
+}
+
 
 //设置按钮
 add_filter('plugin_action_links_' . plugin_basename(__FILE__), function ($links) {

@@ -17,6 +17,12 @@ export interface Asset {
   secondHandMarketValue: number;
   financialResidualValue: number;
   metadata: JsonRecord;
+  missingFields?: string[];
+  inventoryHardware?: {
+    cpu: string; graphics: string; memoryBytes: number | null; diskBytes: number | null;
+    boardManufacturer: string; boardModel: string;
+    disks: Array<{ model: string; sizeBytes: number | null; media: string; interface: string }>;
+  };
   latestObservation?: {
     summary: JsonRecord;
     hardware?: JsonRecord;
@@ -131,17 +137,15 @@ export interface PaginatedResult<T> {
   pagination: Pagination;
 }
 
-export interface CollectionTrends {
-  days: number;
-  startDate: string;
-  endDate: string;
-  collection: Array<{ date: string; count: number }>;
+export interface HardwareComparison {
+  assetId: number;
+  observations: Array<{ id: number; observedAt: string }>;
+  compared: string[];
+  changes: Array<{ field: "platform" | "cpu" | "memoryBytes" | "diskBytes" | "model" | "graphics"; before: string | number; after: string | number }>;
 }
 
-export type ComparisonObservation = Pick<AssetObservation, "id" | "assetId" | "observedAt" | "summary" | "hardware">;
-
 export interface ComparisonObservationPage {
-  data: ComparisonObservation[];
+  data: HardwareComparison[];
   pagination: { nextAfterAssetId: number | null; throughAssetId: number };
 }
 

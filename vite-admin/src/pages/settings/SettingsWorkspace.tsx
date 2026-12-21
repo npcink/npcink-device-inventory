@@ -34,7 +34,6 @@ export const SettingsWorkspace = () => {
       queryClient.invalidateQueries(["v3-observations"]);
       queryClient.invalidateQueries(["v3-asset-observations"]);
       queryClient.invalidateQueries(["v3-analysis-observations"]);
-      queryClient.invalidateQueries(["v3-analysis-collection-trends"]);
       message.success(result.deleted ? `已清理 ${result.deleted} 条过期采集快照` : "没有需要清理的过期快照");
     },
   });
@@ -163,7 +162,7 @@ export const SettingsWorkspace = () => {
             </Space>
           </div>
           <div className="npcink-v3-settings-section">
-            <Title level={4}><HelpLabel label="更新候选规则" description="分析页只根据这些阈值列出候选，不会自动修改状态或归档设备。" /></Title>
+            <Title level={4}><HelpLabel label="更新候选规则" description="硬件盘点按这些阈值列出更新候选，不会自动修改状态或归档设备。" /></Title>
             <div className="npcink-v3-settings-grid npcink-v3-settings-grid-four">
               <Form.Item name="renewalAgeYears" label={<HelpLabel label="使用年限阈值（年）" description="有购置日期且达到该年限时进入候选。" />}>
                 <InputNumber min={1} max={20} precision={0} addonAfter="年" />
