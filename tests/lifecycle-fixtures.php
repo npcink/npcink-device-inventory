@@ -22,12 +22,14 @@ class Npcink_Lifecycle_Db
 	public $prefix = 'wp_';
 	public $options = 'wp_options';
 	public $tables = array();
+	public $review_key = 'reference';
 	public $writes = array();
 	public function esc_like($value) { return addcslashes($value, '_%\\'); }
 	public function prepare($query, ...$args) { return array($query, $args); }
 	public function get_var($prepared)
 	{
 		list($query, $args) = $prepared;
+		if (strpos($query, 'GROUP_CONCAT') !== false && in_array('reference', $args, true)) { return $this->review_key; }
 		if (strpos($query, 'SHOW TABLES') !== false) { $name = stripcslashes($args[0]); return isset($this->tables[$name]) ? $name : null; }
 		if (strpos($query, 'SELECT DATA_TYPE') !== false) { return 'longtext'; }
 		if (strpos($query, 'COLUMN_NAME IN') !== false) { return in_array('payload_hash', $args, true) ? 2 : 3; }
@@ -58,7 +60,7 @@ try {
 	$options = array('npcink_device_inventory_schema_revision' => Npcink_Device_Inventory_Activator::SCHEMA_REVISION);
 	$option_autoload = array();
 	lifecycle_assert(Npcink_Device_Inventory_Activator::run(), 'Activation must repair tables even when an old revision survived.');
-	lifecycle_assert(count($wpdb->tables) === 4, 'Activation must create all four missing tables.');
+	lifecycle_assert(count($wpdb->tables) === 5, 'Activation must create all five missing tables.');
 	lifecycle_assert(count($wpdb->writes) === 0, 'Repair must not replay destructive historical migrations.');
 	lifecycle_assert(get_option(Npcink_Device_Inventory_V3_Tables::CLIENT_TOKENS_OPTION) === array(), 'Activation must create an empty client token option.');
 	lifecycle_assert($option_autoload[Npcink_Device_Inventory_V3_Tables::CLIENT_TOKENS_OPTION] === false, 'Client token option must not autoload.');
@@ -66,7 +68,7 @@ try {
 	$options['npcink_v3_upload_rate_test'] = '1';
 	$options['npcinkXv3XuploadXnonce_test'] = 'unrelated';
 	Npcink_Device_Inventory_Admin_Uninstall::run();
-	lifecycle_assert(count($wpdb->tables) === 4, 'Default uninstall must preserve data.');
+	lifecycle_assert(count($wpdb->tables) === 5, 'Default uninstall must preserve data.');
 	lifecycle_assert(isset($options['npcink_v3_upload_nonce_test']), 'Default uninstall must preserve active replay protections.');
 	$options[Npcink_Device_Inventory_V3_Tables::OPTION] = array('delete_data_on_uninstall' => true);
 	$options[Npcink_Device_Inventory_V3_Tables::CLIENT_TOKENS_OPTION] = array(array('id' => 'keep-secret', 'secret' => 'lifecycle-secret'));
@@ -77,7 +79,7 @@ try {
 	lifecycle_assert(!isset($options['npcink_v3_upload_nonce_test']) && !isset($options['npcink_v3_upload_rate_test']), 'Opt-in uninstall must clear plugin security rows.');
 	lifecycle_assert($options['npcinkXv3XuploadXnonce_test'] === 'unrelated', 'LIKE underscores must not match unrelated options.');
 	lifecycle_assert(Npcink_Device_Inventory_Activator::run(), 'Reinstall must create the current schema directly.');
-	lifecycle_assert(count($wpdb->tables) === 4, 'Reinstall must restore all required tables.');
+	lifecycle_assert(count($wpdb->tables) === 5, 'Reinstall must restore all required tables.');
 	lifecycle_assert(get_option('npcink_device_inventory_schema_revision') === Npcink_Device_Inventory_Activator::SCHEMA_REVISION, 'Reinstall must record the current schema baseline.');
 	echo "Lifecycle fixture checks passed.\n";
 } finally {

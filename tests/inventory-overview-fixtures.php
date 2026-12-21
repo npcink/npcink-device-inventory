@@ -134,4 +134,23 @@ foreach (array(array('limit' => '26'), array('limit' => '0'), array('after' => '
 		check_read(count(WP_CLI::$lines) === 2, 'Invalid query emitted results');
 	}
 }
+$wpdb = new Inventory_Read_Db();
+foreach (array(array('reviews' => true, 'review' => 'REV-123456ABCDEF'), array('review' => 'not-an-id'), array('reviews' => true, 'simulate' => true), array('since' => '1h'), array('reviews' => true, 'since' => '8d'), array('reviews' => true, 'limit' => '26')) as $bad_options) {
+	try {
+		Npcink_Device_Inventory_Cli::identity(array(), $bad_options);
+		throw new LogicException('Bad review options accepted');
+	} catch (RuntimeException $error) {
+		check_read(!$wpdb->queries, 'Invalid review query reached storage');
+	}
+}
+$allowed = false;
+try {
+	Npcink_Device_Inventory_Cli::identity(array(), array('reviews' => true));
+	throw new LogicException('Unauthorized review query');
+} catch (RuntimeException $error) {
+	check_read(!$wpdb->queries, 'Unauthorized review query reached storage');
+}
+$allowed = true;
+Npcink_Device_Inventory_Cli::identity(array(), array('reviews' => true, 'since' => '1h'));
+check_read(json_decode(end(WP_CLI::$lines), true)['items'] === array() && count($wpdb->queries) === 1, 'Empty review list failed');
 echo "Inventory overview, quality, CLI bounds and read failure checks passed.\n";

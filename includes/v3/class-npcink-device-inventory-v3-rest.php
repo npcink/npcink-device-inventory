@@ -16,8 +16,10 @@ class Npcink_Device_Inventory_V3_Rest
 		require_once $base . 'repositories/class-npcink-device-inventory-identity-repository.php';
 		require_once $base . 'repositories/class-npcink-device-inventory-observation-repository.php';
 		require_once $base . 'repositories/class-npcink-device-inventory-event-repository.php';
+		require_once $base . 'repositories/class-npcink-device-inventory-review-repository.php';
 		require_once $base . 'services/class-npcink-device-inventory-device-identity-service.php';
 		require_once $base . 'services/class-npcink-device-inventory-event-service.php';
+		require_once $base . 'services/class-npcink-device-inventory-review-service.php';
 		require_once $base . 'services/class-npcink-device-inventory-observation-ingest-service.php';
 		require_once $base . 'services/class-npcink-device-inventory-token-auth-service.php';
 		require_once $base . 'services/class-npcink-device-inventory-backup-export-service.php';
@@ -32,6 +34,7 @@ class Npcink_Device_Inventory_V3_Rest
 	public static function run()
 	{
 		self::load();
+		add_action('admin_post_ndi_review', array('Npcink_Device_Inventory_Review_Service', 'handle'));
 		add_action('rest_api_init', array(__CLASS__, 'register_routes'));
 	}
 
@@ -44,7 +47,7 @@ class Npcink_Device_Inventory_V3_Rest
 		$event_service = new Npcink_Device_Inventory_Event_Service($events);
 		$device_identity = new Npcink_Device_Inventory_Device_Identity_Service();
 		$auth = new Npcink_Device_Inventory_Token_Auth_Service();
-		$ingest = new Npcink_Device_Inventory_Observation_Ingest_Service($assets, $identities, $observations, $event_service, $device_identity);
+		$ingest = new Npcink_Device_Inventory_Observation_Ingest_Service($assets, $identities, $observations, $event_service, $device_identity, new Npcink_Device_Inventory_Review_Repository());
 
 		$assets_controller = new Npcink_Device_Inventory_Assets_Controller($assets, $identities, $observations, $events, $event_service);
 		$device_observations_controller = new Npcink_Device_Inventory_Device_Observations_Controller($ingest, $auth);

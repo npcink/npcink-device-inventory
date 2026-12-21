@@ -22,9 +22,11 @@ function dbDelta($sql) {
 class Npcink_Schema_Db {
 	public $prefix = 'wp_';
 	public $tables = array();
+	public $review_key = 'reference';
 	public $definitions = array();
 	public $fail_create = false;
 	public $asset_columns = 3;
+	public $review_columns = 3;
 	public $receipt_columns = 2;
 	public $unique_key = 'identity_type,identity_value';
 	public $observation_key = 'observation_uuid';
@@ -32,6 +34,8 @@ class Npcink_Schema_Db {
 	public function prepare($query, ...$args) { return array($query, $args); }
 	public function get_var($prepared) {
 		list($query, $args) = $prepared;
+		if (strpos($query, 'GROUP_CONCAT') !== false && in_array('reference', $args, true)) { return $this->review_key; }
+		if (in_array('sealed_input', $args, true)) { return $this->review_columns; }
 		if (in_array('payload_hash', $args, true)) { return $this->receipt_columns; }
 		if (in_array('observation_uuid', $args, true)) { return $this->observation_key; }
 		if (strpos($query, 'INFORMATION_SCHEMA.COLUMNS') !== false) { return $this->asset_columns; }
@@ -48,12 +52,24 @@ function npcink_schema_assert($condition, $message) { if (!$condition) { throw n
 try {
 	$wpdb = new Npcink_Schema_Db();
 	npcink_schema_assert(Npcink_Device_Inventory_Activator::run(), 'Fresh installation must create the current schema.');
-	npcink_schema_assert(count($wpdb->definitions) === 4 && count($wpdb->tables) === 4, 'Install must define each business table once.');
+	npcink_schema_assert(count($wpdb->definitions) === 5 && count($wpdb->tables) === 5, 'Install must define each business table once.');
 	npcink_schema_assert(strpos($wpdb->definitions[0], 'financial_residual_value DECIMAL') !== false && strpos($wpdb->definitions[0], 'latest_observation_id BIGINT') !== false, 'Fresh schema must already contain current value and observation columns.');
 	$wpdb->definitions = array();
 	npcink_schema_assert(Npcink_Device_Inventory_Activator::run() && !$wpdb->definitions, 'Reactivation must not rebuild a complete current schema.');
+	unset($wpdb->tables['wp_npcink_identity_reviews']);
+	$options['npcink_device_inventory_schema_revision'] = '20261027_observation_receipts';
+	npcink_schema_assert(Npcink_Device_Inventory_Activator::run() && count($wpdb->definitions) === 1 && strpos($wpdb->definitions[0], 'npcink_identity_reviews') !== false, 'Receipt baseline must add only the diagnostic table.');
+	$wpdb->definitions = array();
+	$options['npcink_device_inventory_schema_revision'] = '20261221_identity_reviews';
+	$wpdb->review_columns = 1;
+	npcink_schema_assert(!Npcink_Device_Inventory_Activator::run() && count($wpdb->definitions) === 1, 'Missing sealed storage must not mark an upgrade ready.');
+	$wpdb->review_columns = 3;
+	$wpdb->review_key = '';
+	npcink_schema_assert(!Npcink_Device_Inventory_Activator::run(), 'Missing review uniqueness must block readiness.');
+	$wpdb->review_key = 'reference';
+	$wpdb->definitions = array();
 	$options['npcink_device_inventory_schema_revision'] = 'obsolete-development-revision';
-	npcink_schema_assert(Npcink_Device_Inventory_Activator::run() && count($wpdb->definitions) === 4, 'Revision changes must apply current table definitions without data rewrite migrations.');
+	npcink_schema_assert(Npcink_Device_Inventory_Activator::run() && count($wpdb->definitions) === 5, 'Revision changes must apply current table definitions without data rewrite migrations.');
 	$options = array();
 	$wpdb = new Npcink_Schema_Db();
 	$wpdb->fail_create = true;

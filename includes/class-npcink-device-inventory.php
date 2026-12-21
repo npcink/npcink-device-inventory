@@ -137,6 +137,8 @@ class Npcink_Device_Inventory
 	{
 		require_once plugin_dir_path(dirname(__FILE__)) . 'includes/v3/class-npcink-device-inventory-v3-tables.php';
 		$options = Npcink_Device_Inventory_V3_Tables::options();
+		require_once __DIR__ . '/v3/repositories/class-npcink-device-inventory-review-repository.php';
+		Npcink_Device_Inventory_Review_Repository::cleanup();
 		$days = intval($options['observation_retention_days']);
 		if ($days <= 0) {
 			return;

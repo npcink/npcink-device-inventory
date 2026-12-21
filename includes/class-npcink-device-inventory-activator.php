@@ -29,7 +29,7 @@ if (!defined('ABSPATH')) {
  */
 class Npcink_Device_Inventory_Activator extends Npcink_Device_Inventory_Admin_Interface
 {
-	const SCHEMA_REVISION = '20261027_observation_receipts';
+	const SCHEMA_REVISION = '20261221_review_approval';
 
 	/** Create or repair the current schema without replaying historical data rewrites. */
 	public static function run()
@@ -40,21 +40,38 @@ class Npcink_Device_Inventory_Activator extends Npcink_Device_Inventory_Admin_In
 	public static function upgrade_schema($installed_revision, $current_version)
 	{
 		global $wpdb;
-		$refresh_schema = $installed_revision !== self::SCHEMA_REVISION;
+		require_once __DIR__ . '/v3/class-npcink-device-inventory-v3-tables.php';
+		// The receipt baseline needs only the new review table, not four dbDelta rebuilds.
+		$refresh_schema = !in_array($installed_revision, array('20261027_observation_receipts', '20261221_identity_reviews', self::SCHEMA_REVISION), true);
 		$tables = array(
 			self::$table_assets_name => 'create_table_assets',
 			self::$table_asset_identities_name => 'create_table_asset_identities',
 			self::$table_asset_observations_name => 'create_table_asset_observations',
 			self::$table_asset_events_name => 'create_table_asset_events',
+			Npcink_Device_Inventory_V3_Tables::REVIEWS => 'create_table_identity_reviews',
 		);
 		foreach ($tables as $suffix => $method) {
 			$table = $wpdb->prefix . $suffix;
-			if ($refresh_schema || $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table))) !== $table) {
+			if ($refresh_schema || ($installed_revision === '20261221_identity_reviews' && $suffix === Npcink_Device_Inventory_V3_Tables::REVIEWS) || $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table))) !== $table) {
 				self::$method();
 			}
 			if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table))) !== $table) {
 				return false;
 			}
+		}
+		$review_columns = $wpdb->get_var($wpdb->prepare(
+			'SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s AND COLUMN_NAME IN (%s, %s, %s)',
+			$wpdb->prefix . Npcink_Device_Inventory_V3_Tables::REVIEWS, 'reference', 'sealed_input', 'resolved_at'
+		));
+		if (intval($review_columns) !== 3) {
+			return false;
+		}
+		$review_key = $wpdb->get_var($wpdb->prepare(
+			"SELECT GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX SEPARATOR ',') FROM INFORMATION_SCHEMA.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s AND INDEX_NAME = %s AND NON_UNIQUE = 0",
+			$wpdb->prefix . Npcink_Device_Inventory_V3_Tables::REVIEWS, 'reference'
+		));
+		if ($review_key !== 'reference') {
+			return false;
 		}
 		$identity_columns = $wpdb->get_var($wpdb->prepare(
 			"SELECT GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX SEPARATOR ',')
@@ -228,8 +245,29 @@ class Npcink_Device_Inventory_Activator extends Npcink_Device_Inventory_Admin_In
 	}
 
 	/**
-	 * 创建资产事件表。
+	 * 创建短期身份复核表。
 	 */
+	public static function create_table_identity_reviews()
+	{
+		$table = Npcink_Device_Inventory_V3_Tables::name(Npcink_Device_Inventory_V3_Tables::REVIEWS);
+		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+		dbDelta("CREATE TABLE `$table` (
+			id bigint unsigned NOT NULL AUTO_INCREMENT,
+			reference char(16) NOT NULL,
+			dedupe char(64) NOT NULL,
+			created_at bigint unsigned NOT NULL,
+			last_seen bigint unsigned NOT NULL,
+			attempts int unsigned NOT NULL DEFAULT 1,
+			evidence text NOT NULL,
+			sealed_input mediumtext DEFAULT NULL,
+			resolved_at bigint unsigned DEFAULT NULL,
+			PRIMARY KEY  (id),
+			UNIQUE KEY reference (reference),
+			KEY dedupe (dedupe),
+			KEY created_at (created_at)
+		) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;");
+	}
+
 	public static function create_table_asset_events()
 	{
 		global $wpdb;

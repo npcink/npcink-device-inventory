@@ -12,6 +12,7 @@ class Npcink_Device_Inventory_V3_Tables
 	public const ASSETS = 'npcink_assets';
 	public const IDENTITIES = 'npcink_asset_identities';
 	public const OBSERVATIONS = 'npcink_asset_observations';
+	public const REVIEWS = 'npcink_identity_reviews';
 	public const EVENTS = 'npcink_asset_events';
 
 	public static function name($table)

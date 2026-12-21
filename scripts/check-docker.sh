@@ -271,7 +271,7 @@ run_wp eval '
     $revision = get_option("npcink_device_inventory_schema_revision");
     $version = get_option("npcink_device_inventory_plugin_version");
     $missing = array();
-    foreach (array("npcink_assets", "npcink_asset_identities", "npcink_asset_observations", "npcink_asset_events") as $suffix) {
+    foreach (array("npcink_assets", "npcink_asset_identities", "npcink_asset_observations", "npcink_asset_events", "npcink_identity_reviews") as $suffix) {
       $table = $wpdb->prefix . $suffix;
       if ($wpdb->get_var($wpdb->prepare("SHOW TABLES LIKE %s", $table)) !== $table) {
         $missing[] = $table;
@@ -295,7 +295,7 @@ run_wp eval '
   }
   $kept_id = (int) $sites[0];
   $deleted_id = (int) $sites[1];
-  $suffixes = array("npcink_assets", "npcink_asset_identities", "npcink_asset_observations", "npcink_asset_events");
+  $suffixes = array("npcink_assets", "npcink_asset_identities", "npcink_asset_observations", "npcink_asset_events", "npcink_identity_reviews");
   $table_exists = static function ($prefix, $suffix) {
     global $wpdb;
     $table = $prefix . $suffix;

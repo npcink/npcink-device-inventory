@@ -633,6 +633,7 @@ fn known_server_code(code: &str) -> bool {
                 | "event_create_failed"
                 | "identity_claim_failed"
                 | "observation_create_failed"
+                | "transaction_rollback_failed"
                 | "transaction_commit_failed"
                 | "transaction_start_failed"
                 | "observation_lookup_failed"
@@ -651,6 +652,21 @@ fn parse_submit_response(status: reqwest::StatusCode, text: String) -> Result<Va
             .and_then(Value::as_str)
             .filter(|code| known_server_code(code))
             .unwrap_or_default();
+        if status.as_u16() == 409 && code == "identity_evidence_conflict" {
+            if let Some(reference) = payload
+                .pointer("/data/details/details/reviewId")
+                .and_then(Value::as_str)
+                .filter(|id| {
+                    id.len() == 16
+                        && id.starts_with("REV-")
+                        && id[4..]
+                            .bytes()
+                            .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_lowercase())
+                })
+            {
+                bail!("上传暂停（HTTP {status}）。设备可能已有历史记录，请将复核编号发给管理员。\n复核编号：{reference}\n错误码：{code}");
+            }
+        }
         let guidance = match (status.as_u16(), code) {
             (401, "unsupported_signature_version") => {
                 "客户端签名版本已过期，请更新客户端后重试；现有授权码仍可使用。"
@@ -1714,6 +1730,39 @@ mod tests {
         assert!(error.to_string().contains("HTTP 200 OK"));
         assert!(error.to_string().contains("非 JSON"));
         assert!(!error.to_string().contains("<!doctype"));
+    }
+
+    #[test]
+    fn legacy_conflict_without_review_details_remains_actionable() {
+        let error = parse_submit_response(
+            reqwest::StatusCode::CONFLICT,
+            json!({"code":"identity_evidence_conflict", "message":"private"}).to_string(),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(error.contains("联系管理员"));
+        assert!(!error.contains("复核编号") && !error.contains("private"));
+    }
+
+    #[test]
+    fn only_display_valid_review_references_on_identity_conflict() {
+        for (code, id, shown) in [
+            ("identity_evidence_conflict", "REV-123456ABCDEF", true),
+            (
+                "identity_evidence_conflict",
+                "REV-123456ABCDEF<script>",
+                false,
+            ),
+            ("identity_evidence_conflict", "REV-123456abcdEF", false),
+            ("asset_archived", "REV-123456ABCDEF", false),
+        ] {
+            let body = json!({"code":code,"message":"secret","data":{"details":{"details":{"reviewId":id}}}});
+            let error = parse_submit_response(reqwest::StatusCode::CONFLICT, body.to_string())
+                .unwrap_err()
+                .to_string();
+            assert_eq!(error.contains(id), shown);
+            assert!(!error.contains("secret"));
+        }
     }
 
     #[test]

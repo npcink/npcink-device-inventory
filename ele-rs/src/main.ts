@@ -240,6 +240,7 @@ app.innerHTML = `
         <h2 id="submitResultTitle">上传结果</h2>
         <p class="dialog-copy" id="submitResultMessage"></p>
         <div class="dialog-actions">
+          <button class="button secondary compact" id="copyReviewButton" type="button" hidden>复制复核编号</button>
           <button class="button primary compact" id="closeSubmitResultButton" type="button">知道了</button>
         </div>
       </div>
@@ -1021,7 +1022,19 @@ const closeManualConfigDialog = (options: { restore?: boolean } = {}) => {
 const showSubmitResult = (kind: "success" | "error", title: string, message: string) => {
   submitResultDialog.classList.toggle("result-dialog-success", kind === "success");
   submitResultDialog.classList.toggle("result-dialog-error", kind === "error");
-  submitResultTitle.textContent = title;
+  const reference = kind === "error" && message.match(/复核编号：(REV-[A-F0-9]{12})\b/)?.[1];
+  const copy = document.querySelector<HTMLButtonElement>("#copyReviewButton")!;
+  copy.hidden = !reference;
+  copy.textContent = "复制复核编号";
+  copy.onclick = reference ? async () => {
+    try {
+      await navigator.clipboard.writeText(reference);
+      copy.textContent = "已复制";
+    } catch {
+      copy.textContent = "请手动复制编号";
+    }
+  } : null;
+  submitResultTitle.textContent = reference ? "等待管理员复核" : title;
   submitResultMessage.textContent = message;
   showModalSafely(submitResultDialog);
 };

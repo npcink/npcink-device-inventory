@@ -40,6 +40,7 @@ if (!class_exists('Npcink_Device_Inventory_Admin_Uninstall')) {
 					Npcink_Device_Inventory_V3_Tables::ASSETS,
 					Npcink_Device_Inventory_V3_Tables::IDENTITIES,
 					Npcink_Device_Inventory_V3_Tables::OBSERVATIONS,
+					Npcink_Device_Inventory_V3_Tables::REVIEWS,
 					Npcink_Device_Inventory_V3_Tables::EVENTS,
 				)
 			);
@@ -66,6 +67,7 @@ if (!class_exists('Npcink_Device_Inventory_Admin_Uninstall')) {
 				Npcink_Device_Inventory_V3_Tables::ASSETS,
 				Npcink_Device_Inventory_V3_Tables::IDENTITIES,
 				Npcink_Device_Inventory_V3_Tables::OBSERVATIONS,
+				Npcink_Device_Inventory_V3_Tables::REVIEWS,
 				Npcink_Device_Inventory_V3_Tables::EVENTS,
 			);
 

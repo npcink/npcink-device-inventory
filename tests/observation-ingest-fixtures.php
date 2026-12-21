@@ -286,10 +286,12 @@ class Npcink_Ingest_Transaction_Fake_Wpdb
 {
 	public $commands = array();
 	public $on_start;
+	public $fail_rollback = false;
 
 	public function query($command)
 	{
 		$this->commands[] = $command;
+		if ($command === 'ROLLBACK' && $this->fail_rollback) { return false; }
 		if ($command === 'START TRANSACTION' && $this->on_start) { ($this->on_start)(); }
 		return 1;
 	}
@@ -379,6 +381,12 @@ npcink_ingest_assert($identities->claimed_identities[0][0]['source'] === 'server
 npcink_ingest_assert($observations->created_asset_ids === array(11), 'the observation must only be stored on the winning asset');
 npcink_ingest_assert($wpdb->commands === array('START TRANSACTION', 'ROLLBACK', 'START TRANSACTION', 'COMMIT'), 'the losing asset write set must be rolled back before retry');
 npcink_ingest_assert($assets->cache_invalidations === 2 && $observations->cache_invalidations === 2 && $identities->cache_invalidations === 2 && $events->cache_invalidations === 2, 'both rollback and commit must invalidate all transactional caches');
+
+$wpdb = new Npcink_Ingest_Transaction_Fake_Wpdb();
+$wpdb->fail_rollback = true;
+$identities->claim_batches = array(array(npcink_ingest_claim(Npcink_Device_Inventory_Identity_Repository::CLAIM_CONFLICT, 11)));
+$result = $service->ingest(npcink_ingest_payload());
+npcink_ingest_assert(is_wp_error($result) && $result->code === 'transaction_rollback_failed' && $wpdb->commands === array('START TRANSACTION', 'ROLLBACK'), 'Rollback failure must not start a second transaction.');
 
 $wpdb = new Npcink_Ingest_Transaction_Fake_Wpdb();
 $assets = new Npcink_Device_Inventory_Asset_Repository(array());

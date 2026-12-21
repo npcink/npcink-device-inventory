@@ -141,6 +141,7 @@ $plugin_tables = array(
 	Npcink_Device_Inventory_V3_Tables::ASSETS,
 	Npcink_Device_Inventory_V3_Tables::IDENTITIES,
 	Npcink_Device_Inventory_V3_Tables::OBSERVATIONS,
+	Npcink_Device_Inventory_V3_Tables::REVIEWS,
 	Npcink_Device_Inventory_V3_Tables::EVENTS,
 );
 
@@ -185,7 +186,7 @@ try {
 	switch_to_blog(1);
 	Npcink_Device_Inventory_Admin_Uninstall::run();
 	npcink_multisite_assert($npcink_current_blog === $npcink_origin_blog, 'Multisite uninstall must restore the original site.');
-	npcink_multisite_assert(count($npcink_blogs[1]['tables']) === 4, 'A site that opted to keep data must retain its tables.');
+	npcink_multisite_assert(count($npcink_blogs[1]['tables']) === 5, 'A site that opted to keep data must retain its tables.');
 	npcink_multisite_assert(isset($npcink_blogs[1]['options'][Npcink_Device_Inventory_V3_Tables::OPTION]), 'A site that opted to keep data must retain its settings.');
 	npcink_multisite_assert($npcink_blogs[1]['options'][Npcink_Device_Inventory_V3_Tables::CLIENT_TOKENS_OPTION][0]['secret'] === 'keep-secret', 'A site that opted to keep data must retain its client tokens.');
 	npcink_multisite_assert(isset($npcink_blogs[1]['options']['npcink_v3_upload_nonce_keep']), 'A site that opted to keep data must retain replay protections.');

@@ -12,19 +12,22 @@ class Npcink_Device_Inventory_Observation_Ingest_Service
 	private $observations;
 	private $events;
 	private $device_identity;
+	private $reviews;
 
 	public function __construct(
 		Npcink_Device_Inventory_Asset_Repository $assets,
 		Npcink_Device_Inventory_Identity_Repository $identities,
 		Npcink_Device_Inventory_Observation_Repository $observations,
 		Npcink_Device_Inventory_Event_Service $events,
-		Npcink_Device_Inventory_Device_Identity_Service $device_identity
+		Npcink_Device_Inventory_Device_Identity_Service $device_identity,
+		?Npcink_Device_Inventory_Review_Repository $reviews = null
 	) {
 		$this->assets = $assets;
 		$this->identities = $identities;
 		$this->observations = $observations;
 		$this->events = $events;
 		$this->device_identity = $device_identity;
+		$this->reviews = $reviews;
 	}
 
 	public function ingest($payload)
@@ -53,7 +56,7 @@ class Npcink_Device_Inventory_Observation_Ingest_Service
 			return Npcink_Device_Inventory_V3_Response::error('observation_lookup_failed', 'Identity read failed.', 500);
 		}
 		if (count($owner_ids) > 1) {
-			return Npcink_Device_Inventory_V3_Response::error('identity_evidence_conflict', 'Hardware identity signals belong to different assets.', 409);
+			return $this->review_error($observation_input, $identities, 'multiple_owners', $owner_ids);
 		}
 		$asset_id = !empty($owner_ids) ? $owner_ids[0] : null;
 		$historical = false;
@@ -64,7 +67,7 @@ class Npcink_Device_Inventory_Observation_Ingest_Service
 			}
 			if ($candidates[0]) {
 				if (count($candidates[0]) !== 1 || !$this->device_identity->corroborated($candidates[0][0]['comparison'])) {
-					return self::review_error();
+					return $this->review_error($observation_input, $identities, count($candidates[0]) > 1 ? 'multiple_candidates' : 'insufficient_evidence', array(), $candidates[0]);
 				}
 				$asset_id = $candidates[0][0]['assetId'];
 				$historical = true;
@@ -89,9 +92,8 @@ class Npcink_Device_Inventory_Observation_Ingest_Service
 
 		$created = false;
 		if ($asset) {
-			$asset = $this->lock_upload_asset($asset, $identities, $observation_input['hardware'], $historical);
+			$asset = $this->checked_asset($asset, $identities, $observation_input, $historical);
 			if (is_wp_error($asset)) {
-				$this->rollback_transaction();
 				return $asset;
 			}
 		}
@@ -116,9 +118,12 @@ class Npcink_Device_Inventory_Observation_Ingest_Service
 
 		$conflict_owner_ids = $this->claim_conflict_owner_ids($claim_results);
 		if (!empty($conflict_owner_ids)) {
-			$this->rollback_transaction();
+			if (!$this->rollback_transaction()) {
+				// START TRANSACTION can implicitly commit a still-open, losing write set.
+				return Npcink_Device_Inventory_V3_Response::error('transaction_rollback_failed', 'Could not roll back observation transaction.', 500);
+			}
 			if (!$created || count($conflict_owner_ids) !== 1) {
-				return Npcink_Device_Inventory_V3_Response::error('identity_evidence_conflict', 'Hardware identity signals belong to different assets.', 409);
+				return $this->review_error($observation_input, $identities, 'claim_race', $conflict_owner_ids);
 			}
 			$asset = $this->assets->find_by_id($conflict_owner_ids[0]);
 			if ($asset && isset($asset['status']) && $asset['status'] === 'deleted') {
@@ -133,9 +138,8 @@ class Npcink_Device_Inventory_Observation_Ingest_Service
 			}
 			$created = false;
 			$mode = 'matched_after_concurrent_claim';
-			$asset = $this->lock_upload_asset($asset, $identities, $observation_input['hardware'], false);
+			$asset = $this->checked_asset($asset, $identities, $observation_input, false);
 			if (is_wp_error($asset)) {
-				$this->rollback_transaction();
 				return $asset;
 			}
 			$claim_results = $this->identities->claim_many(
@@ -237,11 +241,44 @@ class Npcink_Device_Inventory_Observation_Ingest_Service
 		return null;
 	}
 
-	private static function review_error()
+	private function checked_asset($asset, $identities, $input, $historical)
 	{
-		return Npcink_Device_Inventory_V3_Response::error('identity_evidence_conflict', 'Hardware identity requires administrator review.', 409);
+		$result = $this->lock_upload_asset($asset, $identities, $input['hardware'], $historical);
+		if (is_array($result)) {
+			return $result;
+		}
+		// Review facts must survive rollback, never commit tentative claims or observations.
+		if (!$this->rollback_transaction()) {
+			return Npcink_Device_Inventory_V3_Response::error('transaction_rollback_failed', 'Could not roll back observation transaction.', 500);
+		}
+		if (is_wp_error($result)) {
+			return $result;
+		}
+		return $this->review_error($input, $identities, $result, array($asset['id']));
 	}
 
+	private function review_error($input, $identities, $reason, $owners, $candidates = array())
+	{
+		$reference = null;
+		if ($this->reviews) {
+			foreach (array_slice($owners, 0, 2) as $id) {
+				$owner = $this->assets->find_by_id($id);
+				$latest = !empty($owner['latest_observation_id']) ? $this->observations->find_by_id($owner['latest_observation_id']) : null;
+				$previous = json_decode($latest['hardware_json'] ?? '', true);
+				$comparison = is_array($previous) && intval($latest['asset_id']) === intval($id)
+					? $this->device_identity->compare_hardware($input['hardware'], $previous) : null;
+				$candidates[] = array('assetId' => intval($id), 'comparison' => $comparison);
+			}
+			$version = $input['raw']['_npcink_device']['collector']['version'] ?? null;
+			$pending = $reason === 'insufficient_evidence' && count($candidates) === 1
+				? Npcink_Device_Inventory_Review_Service::stage($input, $candidates[0], $identities) : null;
+			$reference = $this->reviews->record($identities, $reason, $version, $candidates, $pending);
+		}
+		return Npcink_Device_Inventory_V3_Response::error('identity_evidence_conflict', 'Hardware identity requires administrator review.', 409,
+			$reference ? array('reviewId' => $reference) : null);
+	}
+
+	// Returns a locked asset, a WP_Error, or a private review reason.
 	private function lock_upload_asset($asset, $incoming, $hardware, $historical)
 	{
 		$asset = $this->assets->find_by_id_for_update(intval($asset['id']));
@@ -263,7 +300,7 @@ class Npcink_Device_Inventory_Observation_Ingest_Service
 		}
 		$uuid = array_column($incoming, 'value', 'type')['system_uuid_v2'] ?? null;
 		if ($uuid && !empty($owned['system_uuid_v2']) && !in_array($uuid, $owned['system_uuid_v2'], true)) {
-			return self::review_error();
+			return 'registered_uuid_conflict';
 		}
 		$known_strong = false;
 		foreach ($incoming as $identity) {
@@ -276,20 +313,20 @@ class Npcink_Device_Inventory_Observation_Ingest_Service
 			$latest = $this->observations->find_by_id($asset['latest_observation_id']);
 			$previous = json_decode($latest['hardware_json'] ?? '', true);
 			if (!is_array($previous) || intval($latest['asset_id']) !== $id) {
-				return self::review_error();
+				return 'missing_snapshot';
 			}
 			$comparison = $this->device_identity->compare_hardware($hardware, $previous);
 			if ($comparison['systemUuid'] === 'different' || (!$known_strong && $comparison['permanentPciMac'] === 'different')) {
-				return self::review_error();
+				return 'snapshot_conflict';
 			}
 			if (!$known_strong && $introducing_uuid && $comparison['systemUuid'] !== 'same' && !$this->device_identity->corroborated($comparison)) {
-				return self::review_error();
+				return 'unconfirmed_uuid';
 			}
 			if ($historical) {
 				// Never promote an unregistered/legacy snapshot into an authoritative owner.
 				$prior = $this->device_identity->identities(array('asset' => array('hardware' => $previous)));
 				if (!$this->device_identity->corroborated($comparison) || $this->matching_asset_ids($prior) !== array($id)) {
-					return self::review_error();
+					return 'unverified_owner';
 				}
 			}
 		}
@@ -318,8 +355,9 @@ class Npcink_Device_Inventory_Observation_Ingest_Service
 	{
 		global $wpdb;
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Roll back every partial ingest write on failure.
-		$wpdb->query('ROLLBACK');
+		$ok = $wpdb->query('ROLLBACK') !== false;
 		$this->invalidate_transaction_caches();
+		return $ok;
 	}
 
 	private function invalidate_transaction_caches()

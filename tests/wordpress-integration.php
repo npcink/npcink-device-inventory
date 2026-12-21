@@ -14,7 +14,7 @@ $assets = new Npcink_Device_Inventory_Asset_Repository();
 $observations = new Npcink_Device_Inventory_Observation_Repository();
 $identities = new Npcink_Device_Inventory_Identity_Repository();
 $events = new Npcink_Device_Inventory_Event_Repository();
-$ingest = new Npcink_Device_Inventory_Observation_Ingest_Service($assets, $identities, $observations, new Npcink_Device_Inventory_Event_Service($events), new Npcink_Device_Inventory_Device_Identity_Service());
+$ingest = new Npcink_Device_Inventory_Observation_Ingest_Service($assets, $identities, $observations, new Npcink_Device_Inventory_Event_Service($events), new Npcink_Device_Inventory_Device_Identity_Service(), new Npcink_Device_Inventory_Review_Repository());
 $asset_ids = array();
 $make_asset = static function ($type, $status) use ($assets, &$asset_ids) {
 	$asset = $assets->create(array(
@@ -446,6 +446,18 @@ try {
 	$blocked = $send($sample, '0.4.7');
 	npcink_integration_assert(is_wp_error($blocked) && $blocked->get_error_code() === 'identity_evidence_conflict' && $observations->list_for_asset($original_id, 1, 2)['total'] === 2, 'Shared board overrode UUID or wrote a third observation.');
 	wp_set_current_user(get_user_by('login', 'npcink-e2e-admin')->ID);
+	$review_id = $blocked->get_error_data()['details']['details']['reviewId'] ?? '';
+	npcink_integration_assert(preg_match('/^REV-[A-F0-9]{12}$/D', $review_id), 'Conflict was not recorded after rollback.');
+	$retry = $send($sample, '0.4.7');
+	npcink_integration_assert(is_wp_error($retry) && $retry->get_error_data()['details']['details'] === array('reviewId' => $review_id), 'Duplicate upload created a new reference or exposed evidence.');
+	$recent = $inventory_cli('identity --reviews --since=1h --limit=1')[0];
+	npcink_integration_assert($recent['reviewId'] === $review_id && $recent['attempts'] === 2 && !isset($recent['candidates']), 'Review list did not deduplicate or project.');
+	$detail = $inventory_cli('identity --review=' . $review_id)[0];
+	npcink_integration_assert($detail['candidateAssetIds'] === array($original_id) && $detail['candidates'][0]['comparison']['systemUuid'] === 'different' && strpos(json_encode($detail), $sample['hardwareUuid']) === false, 'Invalid or unsafe review evidence.');
+	$review_table = Npcink_Device_Inventory_V3_Tables::name(Npcink_Device_Inventory_V3_Tables::REVIEWS);
+	$wpdb->update($review_table, array('created_at' => time() - 604801), array('reference' => $review_id));
+	npcink_integration_assert(!in_array($review_id, array_column($inventory_cli('identity --reviews'), 'reviewId'), true), 'Expired record visible before cleanup.');
+	npcink_integration_assert(Npcink_Device_Inventory_Review_Repository::cleanup() === 1, 'Review cleanup failed.');
 	$history = $inventory_cli('identity ' . $original_id . ' --history')[0]['comparison'];
 	npcink_integration_assert($history['collectorVersions'] === array('0.4.7', '0.4.4') && $history['signals']['boardSerial'] === 'same', 'Cross-version CLI history failed.');
 	$pair = $inventory_cli('identity ' . $original_id . ' --compare=' . $second['id'])[0]['comparison'];
@@ -453,6 +465,78 @@ try {
 	$simulated = $inventory_cli('identity ' . $original_id . ' --simulate')[0];
 	npcink_integration_assert($simulated['fallbackEvidence'] === 'none' && !$simulated['hasLegacyClaims'], 'Candidate search must exclude self.');
 	echo "Real cross-version reconciliation, conflict rollback and CLI diagnostics passed.\n";
+	// Exercise the admin-post flow on a synthetic legacy asset. No asset ID or hardware is accepted from POST.
+	$legacy = $make_asset('computer', 'active');
+	$legacy_id = intval($legacy['id']);
+	$parts = array('baseboard' => array('manufacturer' => 'Review', 'product' => 'Review Model'), 'cpu' => array('brand' => 'Review CPU'),
+		'memory' => array(array('serial' => 'must-not-leak-ram')), 'disks' => array(array('serial' => 'must-not-leak-disk')));
+	$old = $parts + array('network' => array(array('mac' => '00:12:34:56:ab:cd')));
+	$new = $parts + array('network' => array('identityInterfaces' => array(array('pnpDeviceId' => 'PCI\\QA', 'permanentAddress' => '00:12:34:56:ab:cd'))));
+	$observations->create($legacy_id, array('source' => 'integration', 'schema_version' => 1, 'observed_at' => '2026-01-01 00:00:00', 'summary' => array(), 'hardware' => $old, 'raw' => array()));
+	$blocked = $send($new, '0.4.7');
+	$ref = $blocked->get_error_data()['details']['details']['reviewId'];
+	$detail = $inventory_cli('identity --review=' . $ref)[0];
+	$review_repo = new Npcink_Device_Inventory_Review_Repository();
+	$stored = $wpdb->get_row($wpdb->prepare('SELECT * FROM %i WHERE reference = %s', $review_table, $ref), ARRAY_A);
+	npcink_integration_assert(strpos(json_encode($stored), 'must-not-leak') === false, 'Raw review leaked to storage.');
+	if (defined('AUTH_KEY') && strlen(AUTH_KEY) >= 32 && function_exists('sodium_crypto_secretbox')) {
+		npcink_integration_assert(isset($detail['preflightUrl']) && $stored['sealed_input'], 'Missing protected approval.');
+		$wpdb->update($review_table, array('sealed_input' => 'AAAA' . substr($stored['sealed_input'], 4) . 'AAAA'), array('reference' => $ref));
+		npcink_integration_assert(!$review_repo->pending($ref, false), 'Modified ciphertext opened.');
+		$wpdb->update($review_table, array('sealed_input' => $stored['sealed_input']), array('reference' => $ref));
+		$wpdb->update($review_table, array('created_at' => time() - 86401), array('reference' => $ref));
+		$review_repo::cleanup();
+		$stale = $wpdb->get_row($wpdb->prepare('SELECT * FROM %i WHERE reference = %s', $review_table, $ref), ARRAY_A);
+		npcink_integration_assert($stale && $stale['sealed_input'] === null && !isset($inventory_cli('identity --review=' . $ref)[0]['preflightUrl']), 'Expired input not cleared independently.');
+		$wpdb->update($review_table, array('created_at' => $stored['created_at'], 'sealed_input' => $stored['sealed_input']), array('reference' => $ref));
+		$die = static function () { return static function ($message, $title, $args) { throw new RuntimeException($message, $args['response']); }; };
+		$attempt = static function ($status, $post = array()) use ($ref) {
+			$_GET = array('review' => $ref);
+			$_SERVER['REQUEST_METHOD'] = $post ? 'POST' : 'GET';
+			$_POST = $post;
+			try { do_action('admin_post_ndi_review'); }
+			catch (RuntimeException $e) {
+				npcink_integration_assert($e->getCode() === $status, 'Unexpected approval result: ' . $e->getCode());
+				return $e->getMessage();
+			}
+			throw new RuntimeException('Missing review handler.');
+		};
+		$saved_request = array($_GET, $_POST, $_SERVER, $_COOKIE);
+		add_filter('wp_die_handler', $die, PHP_INT_MAX);
+		try {
+			unset($_COOKIE[LOGGED_IN_COOKIE]);
+			$attempt(403);
+			$_COOKIE[LOGGED_IN_COOKIE] = wp_generate_auth_cookie(get_current_user_id(), time() + 120, 'logged_in');
+			$html = $attempt(200);
+			npcink_integration_assert(preg_match('/name="_wpnonce" value="([a-zA-Z0-9]+)"/', $html, $match) && strpos($html, 'must-not-leak') === false, 'Unsafe preflight.');
+			$post = array('number' => $legacy['asset_number'], '_wpnonce' => $match[1]);
+			$attempt(403, array('_wpnonce' => 'invalid') + $post);
+			$attempt(409, array('number' => 'other') + $post);
+			$wpdb->update($assets_table, array('status' => 'deleted'), array('id' => $legacy_id));
+			$attempt(409, $post);
+			$wpdb->update($assets_table, array('status' => 'active', 'updated_at' => $legacy['updated_at']), array('id' => $legacy_id));
+			$fail_audit = static function ($sql) { return strpos($sql, 'INSERT INTO `' . Npcink_Device_Inventory_V3_Tables::events() . '`') !== false ? 'INSERT INTO deliberately_missing VALUES (1)' : $sql; };
+			add_filter('query', $fail_audit);
+			$previous = $wpdb->suppress_errors(true);
+			try { $attempt(409, $post); }
+			finally { remove_filter('query', $fail_audit); $wpdb->suppress_errors($previous); }
+			npcink_integration_assert($review_repo->pending($ref, false) && !$identities->list_for_asset($legacy_id) && $observations->list_for_asset($legacy_id, 1, 5)['total'] === 1, 'Audit failure did not roll back.');
+			$attempt(200, $post);
+			$attempt(403, $post);
+		} finally {
+			remove_filter('wp_die_handler', $die, PHP_INT_MAX);
+			list($_GET, $_POST, $_SERVER, $_COOKIE) = $saved_request;
+		}
+		$resolved = $inventory_cli('identity --review=' . $ref)[0];
+		npcink_integration_assert($resolved['resolvedAt'] && !isset($resolved['preflightUrl']) && !$review_repo->pending($ref, false) && $observations->list_for_asset($legacy_id, 1, 5)['total'] === 2, 'Resolution did not consume exactly one review.');
+		$matched = $send($new, '0.4.7');
+		npcink_integration_assert($matched['data']['mode'] === 'matched' && intval($matched['data']['asset']['id']) === $legacy_id, 'Subsequent upload missed reviewed asset.');
+		echo "Protected approval, rollback and subsequent matching passed.\n";
+	} else {
+		npcink_integration_assert(!$stored['sealed_input'] && !isset($detail['preflightUrl']), 'Unprotected temporary storage.');
+	}
+	$wpdb->delete($review_table, array('reference' => $ref));
+
 } finally {
 	global $wpdb;
 	foreach ($asset_ids as $id) {
@@ -528,7 +612,7 @@ echo "Cross-container HTTP trend bucketing passed.\n";
 // Lifecycle tests are deliberately destructive only within the disposable database.
 require_once WP_PLUGIN_DIR . '/npcink-device-inventory/admin/partials/npcink-device-inventory-admin-uninstall.php';
 require_once WP_PLUGIN_DIR . '/npcink-device-inventory/includes/class-npcink-device-inventory-activator.php';
-$tables = array(Npcink_Device_Inventory_V3_Tables::assets(), Npcink_Device_Inventory_V3_Tables::identities(), Npcink_Device_Inventory_V3_Tables::observations(), Npcink_Device_Inventory_V3_Tables::events());
+$tables = array(Npcink_Device_Inventory_V3_Tables::assets(), Npcink_Device_Inventory_V3_Tables::identities(), Npcink_Device_Inventory_V3_Tables::observations(), Npcink_Device_Inventory_V3_Tables::events(), Npcink_Device_Inventory_V3_Tables::name(Npcink_Device_Inventory_V3_Tables::REVIEWS));
 $table_exists = static function ($table) use ($wpdb) { return $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table))) === $table; };
 $security_row_count = static function () use ($wpdb) {
 	return (int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM %i WHERE option_name LIKE %s OR option_name LIKE %s', $wpdb->options, $wpdb->esc_like('npcink_v3_upload_nonce_') . '%', $wpdb->esc_like('npcink_v3_upload_rate_') . '%'));

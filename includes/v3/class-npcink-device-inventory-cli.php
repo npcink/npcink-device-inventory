@@ -85,6 +85,10 @@ class Npcink_Device_Inventory_Cli
 	 * [--compare=<other-id>]
 	 * [--history]
 	 * [--simulate]
+	 * [--reviews]
+	 * [--review=<reference>]
+	 * [--since=<duration>]
+	 * [--before=<review-cursor>]
 	 */
 	public static function identity($args, $options)
 	{
@@ -159,6 +163,30 @@ class Npcink_Device_Inventory_Cli
 		$history = false;
 		$simulate = false;
 		if ($view === 'identity') {
+			if (isset($options['review']) || isset($options['reviews']) || isset($options['since']) || isset($options['before'])) {
+				if ($id !== null || isset($options['reviews']) === isset($options['review'])) {
+					throw new InvalidArgumentException('Use --reviews or --review=REV-XXXXXXXXXXXX without an asset ID.');
+				}
+				$reviews = new Npcink_Device_Inventory_Review_Repository();
+				if (isset($options['review'])) {
+					$reference = strtoupper((string) $options['review']);
+					if (count($options) !== 1 || !preg_match('/^REV-[A-F0-9]{12}$/D', $reference)) {
+						throw new InvalidArgumentException('Expected only --review=REV-XXXXXXXXXXXX.');
+					}
+					return $reviews->read($reference, 0, PHP_INT_MAX, 1);
+				}
+				$limit = self::positive($options['limit'] ?? 25);
+				$before = self::positive($options['before'] ?? PHP_INT_MAX);
+				if ($limit > 25 || array_diff(array_keys($options), array('reviews', 'since', 'before', 'limit'))
+					|| !preg_match('/^([1-9][0-9]{0,3})([mhd])$/D', $options['since'] ?? '7d', $match)) {
+					throw new InvalidArgumentException('Use --reviews [--since=1h] [--before=ID] [--limit=1..25].');
+				}
+				$seconds = intval($match[1]) * array('m' => 60, 'h' => 3600, 'd' => 86400)[$match[2]];
+				if ($seconds > Npcink_Device_Inventory_Review_Repository::TTL) {
+					throw new InvalidArgumentException('Reviews expire after seven days.');
+				}
+				return $reviews->read('', $now->getTimestamp() - $seconds, $before, $limit);
+			}
 			$compare = isset($options['compare']) ? self::positive($options['compare']) : null;
 			$history = !empty($options['history']);
 			$simulate = !empty($options['simulate']);
