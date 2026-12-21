@@ -68,17 +68,6 @@ export const FINANCIAL_DATA_STATUS_OPTIONS: Array<{ label: string; value: Financ
   { label: "两项金额均大于零", value: "complete" },
 ];
 
-export interface SavedAssetFilter {
-  id: string;
-  name: string;
-  assetScope: AssetScope;
-  status?: string;
-  search?: string;
-  category?: string;
-  purchasePlatform?: string;
-  financialDataStatus?: FinancialDataStatus;
-}
-
 export const ASSET_IMPORT_FIELDS = [
   { label: "资产编号", value: "assetNumber", required: true },
   { label: "资产名称", value: "name" },
@@ -154,8 +143,4 @@ export type AssetExportFormat = "xlsx" | "csv";
 
 export const DEFAULT_ASSET_IMPORT_SECTIONS: AssetImportSection[] = ["basic", "finance", "hardware"];
 
-export const SAVED_FILTER_STORAGE_KEY = "npcink-device-inventory.savedFilters";
-
 export const WORKSPACE_TAB_STORAGE_KEY = "npcink-device-inventory.workspaceTab";
-
-export const ASSET_LAYOUT_MODE_STORAGE_KEY = "npcink-device-inventory.assetLayoutMode";

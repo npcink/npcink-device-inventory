@@ -146,8 +146,6 @@ export const BULK_EDIT_FIELDS: Array<{ key: BulkEditableField; label: string }> 
   { key: "category", label: "分类" },
 ];
 
-export type AssetLayoutMode = "compact" | "spacious";
-
 export const displayBulkValue = (field: BulkEditableField, value: unknown) => {
   if (field === "status") {
     return statusLabel(String(value || ""));

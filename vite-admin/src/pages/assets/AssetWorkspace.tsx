@@ -24,12 +24,11 @@ import {
 import type { ColumnsType, TablePaginationConfig } from "antd/es/table";
 import { useEffect, useMemo, useState } from "react";
 import { AssetCard } from "@/pages/assets/AssetCard";
-import { AssetLayoutMode, bulkUpdateChanges } from "@/pages/shared/assets";
+import { bulkUpdateChanges } from "@/pages/shared/assets";
 import { initialAssetsForParams, invalidateAssetViews } from "@/pages/shared/cache";
 import { normalizeDepartmentList } from "@/pages/shared/departments";
 import { assetUpdateDateText, isComputerAsset } from "@/pages/shared/finance";
 import {
-  ASSET_LAYOUT_MODE_STORAGE_KEY,
   ASSET_SCOPE_OPTIONS,
   AssetScope,
   COMPUTER_DEVICE_TYPE_OPTIONS,
@@ -38,7 +37,6 @@ import {
   FINANCIAL_DATA_STATUS_OPTIONS,
   FinancialDataStatus,
   STATUS_OPTIONS,
-  SavedAssetFilter,
 } from "@/pages/shared/options";
 import {
   computerDeviceType,
@@ -47,7 +45,6 @@ import {
   statusColor,
   statusLabel,
 } from "@/pages/shared/presentation";
-import { loadSavedFilters, loadStoredTab, saveFilters, saveStoredTab } from "@/pages/shared/storage";
 
 const { Text } = Typography;
 
@@ -79,12 +76,7 @@ const AssetList = ({ assetScope, onScopeChange }: { assetScope: AssetScope; onSc
   const [assetModalOpen, setAssetModalOpen] = useState(false);
   const [bulkModalOpen, setBulkModalOpen] = useState(false);
   const [viewMode, setViewMode] = useState<"card" | "table">("card");
-  const [assetLayoutMode, setAssetLayoutMode] = useState<AssetLayoutMode>(() =>
-    loadStoredTab(ASSET_LAYOUT_MODE_STORAGE_KEY, ["compact", "spacious"] as const, "spacious")
-  );
-  const [batchMode, setBatchMode] = useState(false);
   const [selectedUuids, setSelectedUuids] = useState<Set<string>>(new Set());
-  const [savedFilters, setSavedFilters] = useState<SavedAssetFilter[]>(loadSavedFilters);
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [dismissedImport, setDismissedImport] = useState<typeof importResult>();
   const hasFilters = Boolean(search || status || category || purchasePlatform || financialDataStatus);
@@ -125,12 +117,6 @@ const AssetList = ({ assetScope, onScopeChange }: { assetScope: AssetScope; onSc
     setSelectedUuids(new Set());
   }, [assetScope, category, financialDataStatus, page, pageSize, purchasePlatform, search, status]);
 
-  useEffect(() => {
-    if (!batchMode) {
-      setSelectedUuids(new Set());
-    }
-  }, [batchMode]);
-
   const createMutation = useMutation(createAsset, {
     onSuccess: (asset) => {
       setAssetModalOpen(false);
@@ -156,7 +142,6 @@ const AssetList = ({ assetScope, onScopeChange }: { assetScope: AssetScope; onSc
       onSuccess: () => {
         invalidateAssetViews(queryClient);
         setSelectedUuids(new Set());
-        setBatchMode(false);
         message.success("已归档所选资产");
       },
     }
@@ -189,7 +174,6 @@ const AssetList = ({ assetScope, onScopeChange }: { assetScope: AssetScope; onSc
         invalidateAssetViews(queryClient);
         setBulkModalOpen(false);
         setSelectedUuids(new Set());
-        setBatchMode(false);
         message.success(`已批量修改 ${changedCount} 条资产并写入变更记录`);
       },
     }
@@ -207,12 +191,10 @@ const AssetList = ({ assetScope, onScopeChange }: { assetScope: AssetScope; onSc
     () => normalizeDepartmentList(settingsQuery.data?.departments || []),
     [settingsQuery.data?.departments]
   );
-  const selectedCount = selectedUuids.size;
-  const allSelected = assets.length > 0 && assets.every((asset) => selectedUuids.has(asset.uuid));
-  const compactLayout = assetLayoutMode === "compact";
+  const selectedAssets = assets.filter((asset) => selectedUuids.has(asset.uuid));
+  const selectedCount = selectedAssets.length;
   const activeScopeLabel =
     ASSET_SCOPE_OPTIONS.find((item) => item.value === assetScope)?.label || "资产";
-  const workspaceSavedFilters = savedFilters.filter((filter) => filter.assetScope === assetScope);
   const categoryOptions = useMemo(
     () =>
       Array.from(new Set([...DEFAULT_CUSTOM_CATEGORIES, ...assets.map((asset) => asset.category).filter(Boolean)]))
@@ -233,59 +215,12 @@ const AssetList = ({ assetScope, onScopeChange }: { assetScope: AssetScope; onSc
     });
   };
 
-  const toggleSelectAll = () => {
-    if (allSelected) {
-      setSelectedUuids(new Set());
-      return;
-    }
-    setSelectedUuids(new Set(assets.map((asset) => asset.uuid)));
-  };
-
-  const selectedAssets = assets.filter((asset) => selectedUuids.has(asset.uuid));
   const bulkCategoryMode = selectedAssets.length > 0 && selectedAssets.every(isComputerAsset)
     ? "computer"
     : selectedAssets.length > 0 && selectedAssets.every((asset) => !isComputerAsset(asset))
       ? "custom"
       : "mixed";
   const selectedAsset = selectedUuid ? assets.find((asset) => asset.uuid === selectedUuid) || null : null;
-
-  const applySavedFilter = (id: string) => {
-    const filter = savedFilters.find((item) => item.id === id);
-    if (!filter || filter.assetScope !== assetScope) {
-      message.error("这个筛选属于其他资产工作区，无法在当前页面应用");
-      return;
-    }
-    setStatus(filter.status);
-    setCategory(filter.category);
-    setPurchasePlatform(filter.purchasePlatform);
-    setFinancialDataStatus(filter.financialDataStatus);
-    setSearch(filter.search || "");
-    setSearchDraft(filter.search || "");
-    setPage(1);
-  };
-
-  const saveCurrentFilter = () => {
-    const name = window.prompt("筛选名称", activeScopeLabel);
-    if (!name) {
-      return;
-    }
-    const next = [
-      ...savedFilters.filter((item) => item.name !== name),
-      {
-        id: `${Date.now()}`,
-        name,
-        assetScope,
-        status,
-        search,
-        category,
-        purchasePlatform,
-        financialDataStatus,
-      },
-    ];
-    setSavedFilters(next);
-    saveFilters(next);
-    message.success("筛选已保存");
-  };
 
   const columns: ColumnsType<Asset> = [
     {
@@ -378,12 +313,14 @@ const AssetList = ({ assetScope, onScopeChange }: { assetScope: AssetScope; onSc
     }
   };
 
-  const confirmArchive = (asset: Asset) => {
+  const confirmArchive = (asset?: Asset) => {
+    const targets = selectedAssets.map((item) => item.uuid);
+    if (!asset && !targets.length) return;
     Modal.confirm({
-      title: "归档这台资产？",
+      title: asset ? "归档这台资产？" : "归档所选资产？",
       content: (
         <div>
-          <p>{asset.assetNumber || asset.uuid} 将退出日常资产管理。</p>
+          <p>{asset ? asset.assetNumber || asset.uuid : `已选 ${targets.length} 条资产`} 将退出日常资产管理。</p>
           <p>归档后不参与列表、统计和资产表格导出；历史数据与资产编号仍会保留。</p>
           <p><strong>归档后可通过“已归档”筛选找到资产，并在详情设置中把状态恢复为在用。</strong></p>
         </div>
@@ -391,29 +328,7 @@ const AssetList = ({ assetScope, onScopeChange }: { assetScope: AssetScope; onSc
       okText: "确认归档",
       okButtonProps: { danger: true },
       cancelText: "取消",
-      onOk: () => archiveMutation.mutateAsync(asset.uuid),
-    });
-  };
-
-  const confirmBatchArchive = () => {
-    if (selectedCount === 0) {
-      message.warning("请先选择要归档的资产");
-      return;
-    }
-    const targets = Array.from(selectedUuids);
-    Modal.confirm({
-      title: "归档所选资产？",
-      content: (
-        <div>
-          <p>已选 {selectedCount} 条资产，将统一退出日常资产管理。</p>
-          <p>归档后不参与列表、统计和资产表格导出；历史数据与资产编号仍会保留。</p>
-          <p><strong>归档后可通过“已归档”筛选找到资产，并在详情设置中恢复状态。</strong></p>
-        </div>
-      ),
-      okText: "确认归档",
-      okButtonProps: { danger: true },
-      cancelText: "取消",
-      onOk: () => batchArchiveMutation.mutateAsync(targets),
+      onOk: () => asset ? archiveMutation.mutateAsync(asset.uuid) : batchArchiveMutation.mutateAsync(targets),
     });
   };
 
@@ -422,16 +337,8 @@ const AssetList = ({ assetScope, onScopeChange }: { assetScope: AssetScope; onSc
     setPageSize(nextPagination.pageSize || 20);
   };
 
-  const toggleAssetLayoutMode = () => {
-    setAssetLayoutMode((value) => {
-      const next = value === "compact" ? "spacious" : "compact";
-      saveStoredTab(ASSET_LAYOUT_MODE_STORAGE_KEY, next);
-      return next;
-    });
-  };
-
   return (
-    <div className={`npcink-v3-section${viewMode === "card" && compactLayout ? " is-compact-card-layout" : ""}`}>
+    <div className="npcink-v3-section">
       {hasFilters && importResult && (importResult.created || importResult.updated) > 0 && importResult !== dismissedImport ? (
         <Alert
           className="npcink-v3-import-result"
@@ -553,29 +460,12 @@ const AssetList = ({ assetScope, onScopeChange }: { assetScope: AssetScope; onSc
                 items: [
                   { key: "import", label: "导入表格" },
                   { key: "export", label: "导出表格" },
-                  { key: "save-filter", label: "保存筛选" },
-                  { key: "batch", label: batchMode ? "退出批量模式" : "批量模式" },
-                  ...(viewMode === "card"
-                    ? [{ key: "layout", label: compactLayout ? "舒展模式" : "紧凑模式" }]
-                    : []),
-                  ...workspaceSavedFilters.map((filter) => ({
-                    key: `filter:${filter.id}`,
-                    label: `筛选：${filter.name}`,
-                  })),
                 ],
                 onClick: ({ key }) => {
                   if (key === "import") {
                     setImportModalOpen(true);
                   } else if (key === "export") {
                     setExportModalOpen(true);
-                  } else if (key === "save-filter") {
-                    saveCurrentFilter();
-                  } else if (key === "batch") {
-                    setBatchMode((value) => !value);
-                  } else if (key === "layout") {
-                    toggleAssetLayoutMode();
-                  } else if (key.startsWith("filter:")) {
-                    applySavedFilter(key.replace("filter:", ""));
                   }
                 },
               }}
@@ -585,28 +475,30 @@ const AssetList = ({ assetScope, onScopeChange }: { assetScope: AssetScope; onSc
           </div>
         </div>
       </div>
-      {batchMode ? (
+      {selectedCount > 0 ? (
         <div className="npcink-v3-batch-actions">
           <Space wrap>
             <Text type="secondary">已选 {selectedCount} 条</Text>
-            <Button onClick={toggleSelectAll} disabled={assetListUnavailable || !assets.length}>
-              {allSelected ? "取消全选" : "全选当前页"}
-            </Button>
+            {viewMode === "card" && selectedCount < assets.length ? (
+              <Button disabled={assetListUnavailable} onClick={() => setSelectedUuids(new Set(assets.map((asset) => asset.uuid)))}>
+                全选当前页
+              </Button>
+            ) : null}
             <Button
               danger
-              disabled={assetListUnavailable || selectedCount === 0}
+              disabled={assetListUnavailable}
               loading={batchArchiveMutation.isLoading}
-              onClick={confirmBatchArchive}
+              onClick={() => confirmArchive()}
             >
               归档已选
             </Button>
-            <Button disabled={assetListUnavailable || selectedCount === 0} onClick={() => setBulkModalOpen(true)}>
+            <Button disabled={assetListUnavailable} onClick={() => setBulkModalOpen(true)}>
               批量修改
             </Button>
-            <Button disabled={assetListUnavailable || selectedCount === 0} onClick={() => setExportModalOpen(true)}>
+            <Button disabled={assetListUnavailable} onClick={() => setExportModalOpen(true)}>
               导出已选
             </Button>
-            <Button onClick={() => setBatchMode(false)}>退出批量</Button>
+            <Button onClick={() => setSelectedUuids(new Set())}>取消选择</Button>
           </Space>
         </div>
       ) : null}
@@ -634,7 +526,6 @@ const AssetList = ({ assetScope, onScopeChange }: { assetScope: AssetScope; onSc
                     asset={asset}
                     searchKeyword={search}
                     onOpen={() => setSelectedUuid(asset.uuid)}
-                    selectable={batchMode}
                     selected={selectedUuids.has(asset.uuid)}
                     onSelect={() => toggleSelect(asset.uuid)}
                   />
@@ -672,23 +563,11 @@ const AssetList = ({ assetScope, onScopeChange }: { assetScope: AssetScope; onSc
           dataSource={assets}
           loading={assetsQuery.isFetching}
           onChange={handleTableChange}
-          rowSelection={
-            batchMode
-              ? {
-                  selectedRowKeys: Array.from(selectedUuids),
-                  onChange: (keys) => setSelectedUuids(new Set(keys.map(String))),
-                }
-              : undefined
-          }
-          onRow={(asset) => ({
-            onClick: () => {
-              if (batchMode) {
-                toggleSelect(asset.uuid);
-                return;
-              }
-              setSelectedUuid(asset.uuid);
-            },
-          })}
+          rowSelection={{
+            selectedRowKeys: selectedAssets.map((asset) => asset.uuid),
+            onChange: (keys) => setSelectedUuids(new Set(keys.map(String))),
+          }}
+          onRow={(asset) => ({ onClick: () => setSelectedUuid(asset.uuid) })}
           scroll={assets.length ? { x: 1200 } : undefined}
           tableLayout="fixed"
           pagination={!pagination?.totalItems ? false : {

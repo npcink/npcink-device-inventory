@@ -204,7 +204,10 @@ export const AssetExportModal = ({
           <Text strong><HelpLabel label="导出范围" description="符合当前筛选条件的数据，就是资产列表里筛选后的全部结果，不只是当前页；已归档设备始终不会导出。" /></Text>
           <Radio.Group className="npcink-v3-export-scope-grid" value={scope} onChange={(event) => setScope(event.target.value)}>
             <Radio value="current-filter"><strong>当前筛选结果</strong><small>{currentScopeLabel} · {currentFilterCountText}</small></Radio>
-            {selectedAssets.length ? <Radio value="selected"><strong>已勾选设备</strong><small>可导出 {selectedExportAssets.length} 条（自动排除已归档）</small></Radio> : <div className="npcink-v3-export-scope-empty"><strong>已勾选设备</strong><small>尚未选择设备，请先在资产列表进入批量模式并勾选。</small></div>}
+            <Radio value="selected" disabled={!selectedAssets.length}>
+              <strong>已勾选设备</strong>
+              <small>{selectedAssets.length ? `可导出 ${selectedExportAssets.length} 条（自动排除已归档）` : "请先在台账的卡片或列表中勾选设备。"}</small>
+            </Radio>
             <Radio value="computer"><strong>全部电脑设备</strong><small>不受当前筛选条件影响</small></Radio>
             <Radio value="custom"><strong>全部自定义设备</strong><small>不受当前筛选条件影响</small></Radio>
             <Radio value="all"><strong>全部资产</strong><small>忽略当前筛选，包含电脑与自定义设备</small></Radio>

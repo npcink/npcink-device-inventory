@@ -18,19 +18,15 @@ export interface AssetCardProps {
   asset: Asset;
   onOpen: () => void;
   searchKeyword?: string;
-  selectable?: boolean;
-  selected?: boolean;
-  compact?: boolean;
-  onSelect?: () => void;
+  selected: boolean;
+  onSelect: () => void;
 }
 
 export const AssetCard = ({
   asset,
   onOpen,
   searchKeyword = "",
-  selectable = false,
-  selected = false,
-  compact = false,
+  selected,
   onSelect,
 }: AssetCardProps) => {
   const { summary, manualHardware, extracted } = assetHardwareContext(asset);
@@ -41,32 +37,17 @@ export const AssetCard = ({
   const cpuLabel = cardCpuLabel(extracted.cpu);
   const graphicsLabel = cardGraphicsLabel(extracted.graphics, extracted.cpu);
   const platformVisual = resolvePlatformVisual(extracted.platform, extracted.cpu, extracted.deviceModel);
-  const handleOpen = () => {
-    if (selectable) {
-      onSelect?.();
-      return;
-    }
-    onOpen();
-  };
 
   return (
-    <div
-      role="button"
-      tabIndex={0}
-      className={`npcink-v3-asset-card${selected ? " is-selected" : ""}${compact ? " is-compact" : ""}`}
-      onClick={handleOpen}
-      onKeyDown={(event) => {
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          handleOpen();
-        }
-      }}
-    >
-      {selectable ? (
-        <div className="npcink-v3-card-check" onClick={(event) => event.stopPropagation()}>
-          <Checkbox checked={selected} onChange={() => onSelect?.()} />
-        </div>
-      ) : null}
+    <div className={`npcink-v3-asset-card${selected ? " is-selected" : ""}`}>
+      <button
+        type="button"
+        className="npcink-v3-card-open"
+        title={isPc ? fieldText(extracted.baseboard || extracted.deviceModel) : title}
+        aria-label={`查看 ${asset.assetNumber || title}`}
+        onClick={onOpen}
+      />
+      <Checkbox className="npcink-v3-card-check" aria-label={`选择 ${asset.assetNumber || title}`} checked={selected} onChange={onSelect} />
       {customInfo ? (
         <div className="npcink-v3-asset-card-body npcink-v3-custom-card-body">
           <h3>{highlightText(customInfo.title, searchKeyword)}</h3>
@@ -110,7 +91,7 @@ export const AssetCard = ({
           <div className="npcink-v3-asset-card-body">
             <h3>{highlightText(title, searchKeyword)}</h3>
             {asset.name && asset.ownerName ? <p>{highlightText(asset.ownerName, searchKeyword)}</p> : null}
-            <p title={fieldText(extracted.baseboard || extracted.deviceModel)}>
+            <p>
               {highlightText(baseboardLabel, searchKeyword)}
             </p>
             <p title={fieldText(extracted.cpu)}>{highlightText(cpuLabel, searchKeyword)}</p>
