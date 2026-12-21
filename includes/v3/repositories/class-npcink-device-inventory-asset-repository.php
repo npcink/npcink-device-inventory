@@ -179,8 +179,9 @@ class Npcink_Device_Inventory_Asset_Repository
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Fresh bounded reads for explicit CLI requests.
 		$computers = $view === 'value' ? '' : " AND a.asset_type = 'computer'";
 		if (!$through) {
-			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed scope, not user SQL.
-			$through = intval($wpdb->get_var($wpdb->prepare("SELECT MAX(a.id) FROM %i a WHERE a.status <> 'deleted'{$computers}", $table)));
+			$through = intval($view === 'value'
+				? $wpdb->get_var($wpdb->prepare("SELECT MAX(a.id) FROM %i a WHERE a.status <> 'deleted'", $table))
+				: $wpdb->get_var($wpdb->prepare("SELECT MAX(a.id) FROM %i a WHERE a.status <> 'deleted' AND a.asset_type = 'computer'", $table)));
 			if ($wpdb->last_error) {
 				return null;
 			}
