@@ -137,7 +137,7 @@ export const AssetCard = ({
                 <dd>{highlightText(asset.department, searchKeyword)}</dd>
               </div>
               <div>
-                <dt>更新：</dt>
+                <dt>采集：</dt>
                 <dd>{assetUpdateDateText(asset)}</dd>
               </div>
             </dl>

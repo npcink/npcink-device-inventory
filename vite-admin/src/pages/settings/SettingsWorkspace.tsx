@@ -1,10 +1,12 @@
+import { BackupManagementPanels, BackupRestoreModal } from "@/components/backup-management";
+import { invalidateAssetViews } from "@/pages/shared/cache";
 import { HelpLabel } from "@/components/HelpLabel";
 import { cleanupObservations, getSettings, updateSettings } from "@/services/v3";
 import type { InventorySettings } from "@/type/v3";
 import { RestUrl } from "@/utils/index";
 import { PlusOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Form, Input, InputNumber, Modal, Select, Space, Switch, Typography, message } from "antd";
+import { Alert, Button, Form, Input, InputNumber, Modal, Select, Switch, Typography, message } from "antd";
 import { useEffect, useState } from "react";
 import { TokenModal } from "@/pages/settings/TokenModal";
 import {
@@ -17,6 +19,8 @@ const { Text, Title } = Typography;
 
 export const SettingsWorkspace = () => {
   const [form] = Form.useForm<InventorySettings>();
+  const selectedDepartments = Form.useWatch("departments", form);
+  const [backupImportModalOpen, setBackupImportModalOpen] = useState(false);
   const [tokenModalOpen, setTokenModalOpen] = useState(false);
   const [newDepartment, setNewDepartment] = useState("");
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
@@ -55,11 +59,6 @@ export const SettingsWorkspace = () => {
     setNewDepartment("");
   };
 
-  const setSettingValue = (field: "depreciationPeriodMonths" | "defaultResidualRate", value: number) => {
-    form.setFieldValue(field, value);
-    setHasUnsavedChanges(true);
-  };
-
   useEffect(() => {
     if (settingsQuery.data && !hasUnsavedChanges) {
       form.setFieldsValue({
@@ -74,7 +73,7 @@ export const SettingsWorkspace = () => {
       <div className="npcink-v3-section-header">
         <div>
           <Title level={3}>设置</Title>
-          <Text type="secondary">管理采集客户端、部门和卸载清理策略。</Text>
+          <Text type="secondary">管理客户端接入、部门、数据保留与备份恢复。</Text>
         </div>
       </div>
       {settingsQuery.isError ? (
@@ -119,8 +118,8 @@ export const SettingsWorkspace = () => {
           <div className="npcink-v3-settings-section">
             <Title level={4}>采集快照保留</Title>
             <div className="npcink-v3-settings-grid">
-              <Form.Item name="observationRetentionDays" label={<HelpLabel label="保留天数" description="清理时始终保留每台资产的最新快照。" />} extra="0 天不清理；设为大于 0 的天数并保存后，每日清理过期历史快照。">
-                <InputNumber min={0} max={3650} precision={0} addonAfter="天" />
+              <Form.Item name="observationRetentionDays" label={<HelpLabel label="保留天数（天）" description="清理时始终保留每台资产的最新快照。" />} extra="0 天不清理；设为大于 0 的天数并保存后，每日清理过期历史快照。">
+                <InputNumber min={0} max={3650} precision={0} />
               </Form.Item>
             </div>
             <Button
@@ -137,48 +136,6 @@ export const SettingsWorkspace = () => {
             >立即清理</Button>
           </div>
           <div className="npcink-v3-settings-section">
-            <Title level={4}><HelpLabel label="账面净值估算" description="使用直线折旧法：采购价减去预计最终残值后，按月平均折旧。默认使用系统实时估算的账面净值；特殊设备可在编辑页切换为手动账面净值。" /></Title>
-            <div className="npcink-v3-settings-grid">
-              <Form.Item
-                name="depreciationPeriodMonths"
-                label={<HelpLabel label="折旧年限" description="普通电脑通常采用 3 年或 5 年；请以公司会计政策为准。" />}
-              >
-                <InputNumber min={1} max={240} precision={0} addonAfter="个月" />
-              </Form.Item>
-              <Form.Item
-                name="defaultResidualRate"
-                label={<HelpLabel label="预计残值率" description="折旧期满后的预计残值占采购价的比例，常见为 3%–5%。" />}
-              >
-                <InputNumber min={0} max={100} precision={1} addonAfter="%" />
-              </Form.Item>
-            </div>
-            <Space wrap>
-              <Text type="secondary">快捷设置：</Text>
-              <Button size="small" onClick={() => setSettingValue("depreciationPeriodMonths", 36)}>3 年</Button>
-              <Button size="small" onClick={() => setSettingValue("depreciationPeriodMonths", 60)}>5 年</Button>
-              <Button size="small" onClick={() => setSettingValue("depreciationPeriodMonths", 96)}>8 年</Button>
-              <Button size="small" onClick={() => setSettingValue("defaultResidualRate", 3)}>残值率 3%</Button>
-              <Button size="small" onClick={() => setSettingValue("defaultResidualRate", 5)}>残值率 5%</Button>
-            </Space>
-          </div>
-          <div className="npcink-v3-settings-section">
-            <Title level={4}><HelpLabel label="更新候选规则" description="硬件盘点按这些阈值列出更新候选，不会自动修改状态或归档设备。" /></Title>
-            <div className="npcink-v3-settings-grid npcink-v3-settings-grid-four">
-              <Form.Item name="renewalAgeYears" label={<HelpLabel label="使用年限阈值（年）" description="有购置日期且达到该年限时进入候选。" />}>
-                <InputNumber min={1} max={20} precision={0} addonAfter="年" />
-              </Form.Item>
-              <Form.Item name="renewalMinMemoryGb" label={<HelpLabel label="最低内存（GB）" description="已采集内存低于该容量时进入候选。" />}>
-                <InputNumber min={1} max={512} precision={0} addonAfter="GB" />
-              </Form.Item>
-              <Form.Item name="renewalMinDiskGb" label={<HelpLabel label="最低硬盘（GB）" description="已采集硬盘容量低于该值时进入候选。" />}>
-                <InputNumber min={1} max={8192} precision={0} addonAfter="GB" />
-              </Form.Item>
-              <Form.Item name="renewalMaxResidualRate" label={<HelpLabel label="低账面净值率阈值（%）" description="采购价和当前有效账面净值均存在时参与判断。" />}>
-                <InputNumber min={0} max={100} precision={0} addonAfter="%" />
-              </Form.Item>
-            </div>
-          </div>
-          <div className="npcink-v3-settings-section">
             <Title level={4}>部门管理</Title>
             <div className="npcink-v3-settings-grid">
               <Form.Item
@@ -189,7 +146,7 @@ export const SettingsWorkspace = () => {
                 <Select
                   mode="multiple"
                   showSearch
-                  options={departmentSelectOptions(form.getFieldValue("departments") || [])}
+                  options={departmentSelectOptions(selectedDepartments || [])}
                   tagRender={departmentTagRender}
                   onChange={(value) => form.setFieldValue("departments", normalizeDepartmentList(value))}
                   placeholder="已维护的部门"
@@ -235,6 +192,23 @@ export const SettingsWorkspace = () => {
           </div>
         </Form>
       </div>
+      <div className="npcink-v3-data-tools">
+        <BackupManagementPanels onOpenImport={() => {
+          if (hasUnsavedChanges) return message.warning("请先保存设置，或刷新页面放弃修改后再恢复备份");
+          setBackupImportModalOpen(true);
+        }} />
+      </div>
+      <BackupRestoreModal
+        open={backupImportModalOpen}
+        onClose={() => setBackupImportModalOpen(false)}
+        onImported={() => {
+          invalidateAssetViews(queryClient);
+          queryClient.invalidateQueries(["v3-asset-identities"]);
+          queryClient.invalidateQueries(["v3-asset-observations"]);
+          queryClient.invalidateQueries(["v3-observations"]);
+          queryClient.invalidateQueries(["v3-settings"]);
+        }}
+      />
       <TokenModal open={tokenModalOpen} onClose={() => setTokenModalOpen(false)} />
     </div>
   );

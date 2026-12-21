@@ -38,7 +38,7 @@ export const BulkEditModal = ({ open, count, loading, categoryMode, departmentOp
       okText="确认修改"
       cancelText="取消"
       confirmLoading={loading}
-      destroyOnClose
+      destroyOnHidden
       width={560}
     >
       <Alert

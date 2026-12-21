@@ -260,10 +260,11 @@ textarea:focus-visible {
   box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.26);
 }
 
-.config-toolbar {
-  display: grid;
-  gap: 10px;
-  margin: 0;
+.config-toolbar summary {
+  cursor: pointer;
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 14px;
+  padding: 6px 0;
 }
 
 .config-actions {

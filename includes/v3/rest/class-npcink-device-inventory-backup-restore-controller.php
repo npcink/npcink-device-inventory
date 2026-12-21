@@ -398,24 +398,6 @@ class Npcink_Device_Inventory_Backup_Restore_Controller
 		if (array_key_exists('assetNumberPrefix', $settings)) {
 			$options['asset_number_prefix'] = preg_replace('/[^A-Za-z0-9_-]/', '', (string) $settings['assetNumberPrefix']);
 		}
-		if (array_key_exists('depreciationPeriodMonths', $settings)) {
-			$options['depreciation_period_months'] = min(240, max(1, intval($settings['depreciationPeriodMonths'])));
-		}
-		if (array_key_exists('defaultResidualRate', $settings)) {
-			$options['default_residual_rate'] = min(100, max(0, floatval($settings['defaultResidualRate'])));
-		}
-		if (array_key_exists('renewalAgeYears', $settings)) {
-			$options['renewal_age_years'] = min(20, max(1, intval($settings['renewalAgeYears'])));
-		}
-		if (array_key_exists('renewalMinMemoryGb', $settings)) {
-			$options['renewal_min_memory_gb'] = min(512, max(1, intval($settings['renewalMinMemoryGb'])));
-		}
-		if (array_key_exists('renewalMinDiskGb', $settings)) {
-			$options['renewal_min_disk_gb'] = min(8192, max(1, intval($settings['renewalMinDiskGb'])));
-		}
-		if (array_key_exists('renewalMaxResidualRate', $settings)) {
-			$options['renewal_max_residual_rate'] = min(100, max(0, floatval($settings['renewalMaxResidualRate'])));
-		}
 		if (array_key_exists('departments', $settings)) {
 			$options['departments'] = Npcink_Device_Inventory_V3_Tables::normalize_departments_with_default($settings['departments']);
 		}

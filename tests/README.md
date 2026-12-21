@@ -31,7 +31,7 @@ npm run check:identity
 - `npm run check:multisite-uninstall`：多站点卸载按站点读取「卸载时删除数据」开关，保留未开启站点的表和选项。
 - `npm run check:observation-repository`：最新指针更新失败不可报告观测创建成功，旧观测零行更新仍成功。
 - `npm run check:asset-number-retry`：自动生成资产编号在唯一冲突时有界重试，手工指定编号冲突不重试。
-- `npm run check:analysis-pagination --prefix vite-admin`：观测游标的固定上界、空页继续和取消请求；资产分页的轻量/硬件投影、页大小、超限和无效响应。
+- `npm run check:analysis-pagination --prefix vite-admin`：单台电脑对比响应的资产范围、错误数据与取消请求；资产分页的轻量/硬件投影、页大小、超限和无效响应。
 - `npm run check:docker`：临时 WordPress/PHP 8.3/MariaDB 环境中的实际 REST 权限、最近两次观测排序及游标、数据库故障回滚、独立连接归档竞态、生命周期、备份恢复、多站点升级，以及多站点按站点卸载开关；结束自动删除测试容器和卷。测试脚本校验站点身份，禁止在正式站点执行 `tests/wordpress-integration.php`。
 - PHP 7.4、8.5 fixture 运行已加入 CI；PHPStan 提高到 level 1。独立 fixture 不能替代真实数据库测试。
 

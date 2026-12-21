@@ -90,7 +90,7 @@ app.innerHTML = `
           <strong data-tauri-drag-region>设备信息上传</strong>
         </div>
         <nav class="tabs" role="tablist" aria-label="页面">
-          <button class="tab active" id="settingsTab" data-tab="settings" type="button" role="tab" aria-selected="true" aria-controls="settingsPage">设置</button>
+          <button class="tab active" id="settingsTab" data-tab="settings" type="button" role="tab" aria-selected="true" aria-controls="settingsPage">上传</button>
           <button class="tab" id="diagnosticsTab" data-tab="diagnostics" type="button" role="tab" aria-selected="false" aria-controls="diagnosticsPage">排障</button>
           <button class="tab" id="detailsTab" data-tab="details" type="button" role="tab" aria-selected="false" aria-controls="detailsPage">技术详情</button>
         </nav>
@@ -116,16 +116,17 @@ app.innerHTML = `
                   <input id="name" name="name" placeholder="例如：张三；不要填写部门、工位或设备用途" />
                 </label>
 
-                <div class="config-toolbar" id="configImportToolbar">
+                <details class="config-toolbar" id="configImportToolbar" open>
+                  <summary>上传设置</summary>
                   <div class="config-actions">
                     <button class="button config-button config-button-dark" id="importConfigButton" type="button">导入配置</button>
                     <button class="button config-button config-button-light" id="manualConfigButton" type="button" aria-controls="manualConfigDialog">手动填写</button>
                     <button class="button config-button config-button-light" id="verifyConfigButton" type="button">验证连接</button>
                     <button class="button config-button config-button-light" id="clearConfigButton" type="button">清除配置</button>
                   </div>
-                </div>
+                </details>
 
-                <button class="button primary submit-button" id="submitButton" type="button" hidden>提交</button>
+                <button class="button primary submit-button" id="submitButton" type="button" hidden>上传设备信息</button>
                 <div class="submit-meta" id="submitMeta" hidden></div>
                 <div class="message" id="toast" role="status" aria-live="polite"></div>
               </form>
@@ -217,7 +218,7 @@ app.innerHTML = `
           <span>站点地址</span>
           <input id="site" name="site" placeholder="https://example.com 或 https://example.com/wp-json/npcink-device-inventory/v1" />
         </label>
-        <p class="dialog-note">默认提交设备采集接口，并使用完整授权码 HMAC 签名。</p>
+        <p class="dialog-note">请填写管理员提供的站点地址和完整授权码。</p>
         <div class="dialog-message" id="manualDialogMessage"></div>
         <div class="dialog-actions">
           <button class="button secondary compact" id="cancelManualConfigButton" type="button">取消</button>
@@ -252,14 +253,14 @@ const siteInput = document.querySelector<HTMLInputElement>("#site")!;
 const nameInput = document.querySelector<HTMLInputElement>("#name")!;
 const tokenInput = document.querySelector<HTMLInputElement>("#token")!;
 const configStateText = document.querySelector<HTMLElement>("#configStateText")!;
-const configImportToolbar = document.querySelector<HTMLElement>("#configImportToolbar")!;
+const configImportToolbar = document.querySelector<HTMLDetailsElement>("#configImportToolbar")!;
 const manualConfigButton = document.querySelector<HTMLButtonElement>("#manualConfigButton")!;
 const verifyConfigButton = document.querySelector<HTMLButtonElement>("#verifyConfigButton")!;
 const clearConfigButton = document.querySelector<HTMLButtonElement>("#clearConfigButton")!;
 const configForm = document.querySelector<HTMLFormElement>("#configForm")!;
 const collectButton = document.querySelector<HTMLButtonElement>("#collectButton")!;
 const submitButton = document.querySelector<HTMLButtonElement>("#submitButton")!;
-const defaultSubmitButtonText = submitButton.textContent ?? "提交";
+const defaultSubmitButtonText = submitButton.textContent ?? "上传设备信息";
 const importConfigButton = document.querySelector<HTMLButtonElement>("#importConfigButton")!;
 const configImportDialog = document.querySelector<HTMLDialogElement>("#configImportDialog")!;
 const configJsonInput = document.querySelector<HTMLTextAreaElement>("#configJson")!;
@@ -299,7 +300,7 @@ let snapshot: DeviceSnapshot | null = null;
 let activeDetail = "cpu";
 let activeConfig: AgentConfig = { site: "", name: "", token: "" };
 let manualConfigDraft: { site: string; token: string; presetLabel: string } | null = null;
-let isCollecting = false;
+let isCollecting = true;
 let isSubmitting = false;
 let isVerifyingConfig = false;
 let networkProgressGeneration = 0;
@@ -469,23 +470,6 @@ const systemLabel = (distro: unknown, release: unknown) => {
   return joinUnique([distroText, releaseText]) || "未采集";
 };
 
-const baseboardLabel = (data: Record<string, unknown>) => {
-  const baseboard = asRecord(data.baseboard);
-  return joinUnique([
-    firstPresent(baseboard, ["manufacturer", "Manufacturer"]),
-    firstPresent(baseboard, ["product", "Product"]),
-    firstPresent(baseboard, ["model", "Model"]),
-  ]) || "未采集";
-};
-
-const biosLabel = (data: Record<string, unknown>) => {
-  const bios = asRecord(data.bios);
-  return joinUnique([
-    firstPresent(bios, ["vendor", "Manufacturer"]),
-    firstPresent(bios, ["version", "SMBIOSBIOSVersion", "Version", "Name"]),
-  ]) || "未采集";
-};
-
 const modelWithVendor = (vendor: unknown, model: unknown) => {
   const vendorText = displayValue(vendor, "").trim();
   const modelText = displayValue(model, "").trim();
@@ -507,21 +491,6 @@ const graphicsLabel = (data: Record<string, unknown>) => {
       firstPresent(controller, ["model", "Name"]),
     );
   })).join("\n") || "未采集";
-};
-
-const displayLabel = (data: Record<string, unknown>) => {
-  const displays = listItems(asRecord(data.graphics).displays);
-  return displays.map((item) => {
-    const display = asRecord(item);
-    const model = displayValue(display.model || display.name, "");
-    const resolution = displayValue(
-      display.resolution ||
-        (display.currentResX && display.currentResY ? `${display.currentResX} x ${display.currentResY}` : "") ||
-        (display.resolutionX && display.resolutionY ? `${display.resolutionX} x ${display.resolutionY}` : ""),
-      "",
-    );
-    return joinUnique([model, resolution]);
-  }).filter(Boolean).join("\n") || "未采集";
 };
 
 const listRow = (label: string, values: unknown[]) => {
@@ -571,18 +540,6 @@ const listSections = (
   return list
     .map((item, index) => section(`${titlePrefix} ${index + 1}`, render(asRecord(item), index)))
     .join("");
-};
-
-const isTruthy = (value: unknown) => value === true || value === "true" || value === 1;
-
-const primaryNetwork = (items: unknown) => {
-  const networks = asArray(items).map(asRecord);
-  return (
-    networks.find((item) => isTruthy(item.default)) ??
-    networks.find((item) => !isTruthy(item.virtual) && !isTruthy(item.internal) && item.mac) ??
-    networks[0] ??
-    {}
-  );
 };
 
 const renderHumanDetail = (key: string, data: Record<string, unknown>) => {
@@ -889,7 +846,7 @@ const setCollecting = (collecting: boolean) => {
 
 const setSubmitting = (submitting: boolean) => {
   isSubmitting = submitting;
-  submitButton.textContent = submitting ? "提交中..." : defaultSubmitButtonText;
+  submitButton.textContent = submitting ? "上传中…" : defaultSubmitButtonText;
   updateInteractiveState();
 };
 
@@ -1035,11 +992,14 @@ const showSubmitResult = (kind: "success" | "error", title: string, message: str
     }
   } : null;
   submitResultTitle.textContent = reference ? "等待管理员复核" : title;
-  submitResultMessage.textContent = message;
+  submitResultMessage.textContent = reference
+    ? `这台电脑可能已登记，本次未上传。请将编号发给管理员。\n复核编号：${reference}`
+    : message;
   showModalSafely(submitResultDialog);
 };
 
 const switchTab = (tab: TabId) => {
+  if (tab === "details") renderDetail();
   tabs.forEach((button) => {
     const selected = button.dataset.tab === tab;
     button.classList.toggle("active", selected);
@@ -1057,23 +1017,16 @@ const settingsSummaryRows = () => {
   const data = snapshot?.data ?? {};
   const cpu = asRecord(data.cpu);
   const os = asRecord(data.os);
-  const firstNet = primaryNetwork(data.net);
   const memoryType = firstText(data, ["memory.0.type", "memLayout.0.type"], "");
   const memorySize = formatBytes(sumSizes(data.memory) || sumSizes(data.memLayout) || asRecord(data.mem).total);
-  const ip = displayValue(firstNet.ip4 || firstNet.ip6);
-  const iface = displayValue(firstNet.ifaceName || firstNet.iface, "");
 
   return [
-    { label: "主板型号", value: baseboardLabel(data) },
     { label: "操作系统", value: systemLabel(os.distro, os.release) },
     { label: "处理器", value: joinUnique([cpu.manufacturer, cpu.brand]) || "未采集" },
     { label: "内存", value: [memoryType, memorySize].filter(Boolean).join(" ") },
     { label: "显卡", value: graphicsLabel(data) },
     { label: "硬盘", value: formatBytes(sumSizes(data.diskLayout)) },
     { label: "电脑名称", value: firstText(data, ["os.hostname", "system.model"], "未采集") },
-    { label: "BIOS", value: biosLabel(data) },
-    { label: "当前 IP", value: iface ? `${ip} (${iface})` : ip },
-    { label: "显示器", value: displayLabel(data) },
   ];
 };
 
@@ -1137,8 +1090,7 @@ const renderDetail = () => {
 
 const renderAll = () => {
   renderSettingsSummary();
-  renderDetail();
-  renderSubmitMeta();
+  if (!document.getElementById("detailsPage")?.hidden) renderDetail();
 };
 
 const renderSubmitMeta = () => {
@@ -1152,7 +1104,7 @@ const renderSubmitMeta = () => {
     return;
   }
   const label = lastSubmittedConfigLabel ? ` / ${lastSubmittedConfigLabel}` : "";
-  existing.textContent = `最近提交：${formatClock(lastSubmittedAt)}${label}`;
+  existing.textContent = `最近上传：${formatClock(lastSubmittedAt)}${label}`;
 };
 
 const renderConfig = (config: AgentConfig) => {
@@ -1160,10 +1112,9 @@ const renderConfig = (config: AgentConfig) => {
   siteInput.value = config.site || "";
   nameInput.value = config.name || "";
   tokenInput.value = config.token || "";
-  configImportToolbar.hidden = false;
+  configImportToolbar.open = !hasUploadConfig(config);
   renderConfigStatus(config);
   updateInteractiveState();
-  renderAll();
 };
 
 const loadConfig = async () => {
@@ -1183,8 +1134,8 @@ const saveConfig = async (options: { quietMissing?: boolean } = {}) => {
   await invoke("save_config", { config });
   verifiedConfigKey = "";
   activeConfig = { ...config };
+  configImportToolbar.open = false;
   renderConfigStatus(config);
-  renderAll();
   return true;
 };
 
@@ -1304,10 +1255,12 @@ const collect = async (options: { submitContext?: boolean; preserveToast?: boole
     return true;
   } catch (error) {
     const message = errorMessage(error);
+    snapshot = null;
+    renderAll();
     collectStateText.textContent = "采集失败";
     setToast(message, "error");
     if (options.submitContext) {
-      showSubmitResult("error", "提交失败", `提交前采集设备信息失败：${message}`);
+      showSubmitResult("error", "采集失败", `未上传，请重新采集：${message}`);
     }
     return false;
   } finally {
@@ -1641,7 +1594,7 @@ void listen<DiagnosticsProgress>("diagnostics-progress", (event) => {
 });
 
 submitButton.addEventListener("click", async () => {
-  if (isSubmitting || isVerifyingConfig) return;
+  if (isCollecting || isSubmitting || isVerifyingConfig) return;
   if (!hasUploadConfig()) {
     showSubmitResult("error", "缺少上传配置", "请先导入配置，或手动填写完整授权码和站点地址。");
     logAppEvent("warn", "ui.submit_blocked_missing_config");
@@ -1704,7 +1657,6 @@ tabs.forEach((button) => {
 
 nameInput.addEventListener("input", () => {
   resetSubmittedState();
-  renderAll();
 });
 siteInput.addEventListener("input", () => {
   verifiedConfigKey = "";
@@ -1715,6 +1667,7 @@ tokenInput.addEventListener("input", () => {
   markManualConfigEdited();
 });
 
+setCollecting(true);
 renderAll();
 
 const bootstrap = async () => {

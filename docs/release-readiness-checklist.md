@@ -109,21 +109,21 @@ npm run check:desktop-update-transition -- --previous-app="/path/to/Npcink Devic
 
 ## 本地后台冒烟
 
-在本地 WordPress 后台打开：
+先按本机 119 指引核对 `wp119 option get home`，仅在获授权且已安装候选插件时检查后台：
 
 ```text
-http://device.local/wp-admin/plugins.php?page=npcink_device_inventory_settings
+http://127.0.0.1:18020/wp-admin/plugins.php?page=npcink_device_inventory_settings
 ```
 
 至少确认：
 
-- 页面能进入 `电脑设备`，资产卡片正常显示。
+- 页面能进入 `资产台账`，电脑与自定义资产可切换，电脑卡片采集时间不被截断。
 - 资产详情弹窗能打开，并显示 `硬件信息`、`详细信息`、`自动记录`、`手动记录`、`设置`。
 - 搜索资产编号能过滤出目标资产。
-- `数据工具` 中的标准资产表格导入能下载模板、生成预览并按资产编号新增或更新。
+- `资产台账 → 更多` 中的标准资产表格导入能下载模板、生成预览并按资产编号新增或更新。
 - `卡片` / `列表` 视图能切换。
 - `批量模式` 能进入和退出。
-- `硬件盘点` 页面能显示摘要、硬件概览和问题面板。
+- 电脑详情可查看最近两次采集对比，设置可进入备份恢复；管理员只读 CLI 可查询 `hardware`、`quality` 和 `identity --reviews`。
 - 浏览器控制台没有新的 error。
 
 ## REST 权限检查

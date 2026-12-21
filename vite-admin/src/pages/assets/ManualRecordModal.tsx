@@ -34,7 +34,7 @@ export const ManualRecordModal = ({ open, asset, onClose, onSubmit, loading }: M
       confirmLoading={loading}
       onCancel={onClose}
       onOk={() => form.submit()}
-      destroyOnClose
+      destroyOnHidden
       width={560}
       className="npcink-v3-manual-record-modal"
     >

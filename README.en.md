@@ -26,6 +26,7 @@ v3 uses a unified asset model. See `docs/asset-data-model.md` for the contract. 
 - `npcink_asset_identities`: asset identity and matching signals.
 - `npcink_asset_observations`: client, import, or manual observation snapshots.
 - `npcink_asset_events`: unified event and audit timeline.
+- `npcink_identity_reviews`: short-lived storage in the development version for seven-day redacted conflict records and up to 24 hours of encrypted staging for eligible uploads pending administrator confirmation. Excluded from inventory counts and plugin JSON backups.
 
 Plugin settings are stored in `npcink_device_inventory_v3_options`. Upload tokens are stored in a separate option with autoload disabled; this does not encrypt them. The plugin's own JSON backup excludes the tokens and upload base URL. Protect full database and options backups separately. During uninstall, data deletion follows each site's setting.
 

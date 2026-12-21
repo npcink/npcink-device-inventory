@@ -1,7 +1,7 @@
 import { lazy } from "react";
 import { DeferredPanel } from "@/components/DeferredPanel";
 import { archiveAsset, batchAssets, createAsset, getAssets, getSettings } from "@/services/v3";
-import type { Asset, AssetInput, AssetType } from "@/type/v3";
+import type { Asset, AssetInput } from "@/type/v3";
 import { PlusOutlined, SearchOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -12,6 +12,7 @@ import {
   Input,
   Modal,
   Pagination,
+  Segmented,
   Select,
   Space,
   Spin,
@@ -30,7 +31,6 @@ import { assetUpdateDateText, isComputerAsset } from "@/pages/shared/finance";
 import {
   ASSET_LAYOUT_MODE_STORAGE_KEY,
   ASSET_SCOPE_OPTIONS,
-  ASSET_TYPES,
   AssetScope,
   COMPUTER_DEVICE_TYPE_OPTIONS,
   CUSTOM_PURCHASE_PLATFORM_OPTIONS,
@@ -41,7 +41,6 @@ import {
   SavedAssetFilter,
 } from "@/pages/shared/options";
 import {
-  assetTypeLabel,
   computerDeviceType,
   fieldText,
   highlightText,
@@ -57,24 +56,21 @@ const AssetFormModal = lazy(() => import("@/pages/assets/AssetFormModal").then((
 const BulkEditModal = lazy(() => import("@/pages/assets/BulkEditModal").then((module) => ({ default: module.BulkEditModal })));
 const DetailDrawer = lazy(() => import("@/pages/assets/DetailDrawer").then((module) => ({ default: module.DetailDrawer })));
 
-export interface AssetWorkspaceProps {
-  initialScope?: AssetScope;
-  title?: string;
-  importResult?: { created: number; updated: number };
-}
+const AssetImportModal = lazy(() => import("./AssetImportModal").then((module) => ({ default: module.AssetImportModal })));
 
-export const AssetWorkspace = ({
-  initialScope = "computer",
-  title,
-  importResult,
-}: AssetWorkspaceProps) => {
+export const AssetWorkspace = () => {
+  const [scope, setScope] = useState<AssetScope>("computer");
+  return <AssetList key={scope} assetScope={scope} onScopeChange={setScope} />;
+};
+
+const AssetList = ({ assetScope, onScopeChange }: { assetScope: AssetScope; onScopeChange: (scope: AssetScope) => void }) => {
+  const [importModalOpen, setImportModalOpen] = useState(false);
+  const [importResult, setImportResult] = useState<{ created: number; updated: number }>();
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [search, setSearch] = useState("");
   const [searchDraft, setSearchDraft] = useState("");
-  const assetScope = initialScope;
-  const [assetType, setAssetType] = useState<AssetType | undefined>();
   const [status, setStatus] = useState<string | undefined>();
   const [category, setCategory] = useState<string | undefined>();
   const [purchasePlatform, setPurchasePlatform] = useState<string | undefined>();
@@ -91,13 +87,12 @@ export const AssetWorkspace = ({
   const [savedFilters, setSavedFilters] = useState<SavedAssetFilter[]>(loadSavedFilters);
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [dismissedImport, setDismissedImport] = useState<typeof importResult>();
-  const hasFilters = Boolean(search || status || assetType || category || purchasePlatform || financialDataStatus);
+  const hasFilters = Boolean(search || status || category || purchasePlatform || financialDataStatus);
   const clearFilters = () => {
     setPage(1);
     setSearch("");
     setSearchDraft("");
     setStatus(undefined);
-    setAssetType(undefined);
     setCategory(undefined);
     setPurchasePlatform(undefined);
     setFinancialDataStatus(undefined);
@@ -108,14 +103,13 @@ export const AssetWorkspace = ({
       pageSize,
       search,
       assetScope,
-      assetType: assetScope === "computer" ? undefined : assetType,
       status,
-      category: assetScope !== "all" ? category : undefined,
+      category,
       purchasePlatform: assetScope === "other" ? purchasePlatform : undefined,
       financialDataStatus: assetScope === "other" ? undefined : financialDataStatus,
       sortBy: "latestObserved" as const,
     }),
-    [assetScope, assetType, category, financialDataStatus, page, pageSize, purchasePlatform, search, status]
+    [assetScope, category, financialDataStatus, page, pageSize, purchasePlatform, search, status]
   );
   const initialAssetsData = useMemo(
     () => initialAssetsForParams(queryParams),
@@ -129,7 +123,7 @@ export const AssetWorkspace = ({
 
   useEffect(() => {
     setSelectedUuids(new Set());
-  }, [assetScope, assetType, category, financialDataStatus, page, pageSize, purchasePlatform, search, status]);
+  }, [assetScope, category, financialDataStatus, page, pageSize, purchasePlatform, search, status]);
 
   useEffect(() => {
     if (!batchMode) {
@@ -204,12 +198,11 @@ export const AssetWorkspace = ({
   const assets = assetsQuery.data?.data || [];
   const pagination = assetsQuery.data?.pagination;
   const assetListUnavailable = assetsQuery.isFetching || assetsQuery.isError;
-  const hasAssetFilters = Boolean(search || status || category || assetType || purchasePlatform || financialDataStatus);
-  const emptyAssetDescription = hasAssetFilters
+  const emptyAssetDescription = hasFilters
     ? "没有符合当前筛选条件的资产，请调整筛选条件或搜索关键词"
     : assetScope === "other"
-      ? "暂无自定义资产，可新增自定义资产或在数据工具中导入标准表格"
-      : "暂无电脑资产，可在数据工具中导入标准表格或等待客户端采集";
+      ? "暂无自定义资产，可新增自定义资产或在更多菜单中导入标准表格"
+      : "暂无电脑资产，可在更多菜单中导入标准表格或等待客户端采集";
   const departmentOptions = useMemo(
     () => normalizeDepartmentList(settingsQuery.data?.departments || []),
     [settingsQuery.data?.departments]
@@ -218,8 +211,8 @@ export const AssetWorkspace = ({
   const allSelected = assets.length > 0 && assets.every((asset) => selectedUuids.has(asset.uuid));
   const compactLayout = assetLayoutMode === "compact";
   const activeScopeLabel =
-    title || ASSET_SCOPE_OPTIONS.find((item) => item.value === assetScope)?.label || "资产";
-  const workspaceSavedFilters = savedFilters.filter((filter) => filter.assetScope === initialScope);
+    ASSET_SCOPE_OPTIONS.find((item) => item.value === assetScope)?.label || "资产";
+  const workspaceSavedFilters = savedFilters.filter((filter) => filter.assetScope === assetScope);
   const categoryOptions = useMemo(
     () =>
       Array.from(new Set([...DEFAULT_CUSTOM_CATEGORIES, ...assets.map((asset) => asset.category).filter(Boolean)]))
@@ -258,11 +251,10 @@ export const AssetWorkspace = ({
 
   const applySavedFilter = (id: string) => {
     const filter = savedFilters.find((item) => item.id === id);
-    if (!filter || filter.assetScope !== initialScope) {
+    if (!filter || filter.assetScope !== assetScope) {
       message.error("这个筛选属于其他资产工作区，无法在当前页面应用");
       return;
     }
-    setAssetType(filter.assetType);
     setStatus(filter.status);
     setCategory(filter.category);
     setPurchasePlatform(filter.purchasePlatform);
@@ -282,8 +274,7 @@ export const AssetWorkspace = ({
       {
         id: `${Date.now()}`,
         name,
-        assetScope: initialScope,
-        assetType,
+        assetScope,
         status,
         search,
         category,
@@ -321,12 +312,6 @@ export const AssetWorkspace = ({
         </Button>
       ),
     },
-    {
-      title: "资产类型",
-      dataIndex: "assetType",
-      width: 120,
-      render: assetTypeLabel,
-    },
     { title: "使用人", dataIndex: "ownerName", width: 120, render: (value) => highlightText(value, search) },
     {
       title: "部门",
@@ -347,13 +332,13 @@ export const AssetWorkspace = ({
       ),
     },
     {
-      title: assetScope === "computer" ? "类型" : assetScope === "other" ? "分类" : "类型 / 分类",
+      title: assetScope === "computer" ? "类型" : "分类",
       dataIndex: "category",
       width: 130,
       render: (value: string, asset) => fieldText(isComputerAsset(asset) ? computerDeviceType(value) : value),
     },
     {
-      title: "更新时间",
+      title: assetScope === "computer" ? "最近采集" : "更新时间",
       dataIndex: "updatedAt",
       width: 180,
       render: (_value, asset) => assetUpdateDateText(asset),
@@ -399,7 +384,7 @@ export const AssetWorkspace = ({
       content: (
         <div>
           <p>{asset.assetNumber || asset.uuid} 将退出日常资产管理。</p>
-          <p>归档后不参与列表、统计、分析和资产表格导出；历史数据与资产编号仍会保留。</p>
+          <p>归档后不参与列表、统计和资产表格导出；历史数据与资产编号仍会保留。</p>
           <p><strong>归档后可通过“已归档”筛选找到资产，并在详情设置中把状态恢复为在用。</strong></p>
         </div>
       ),
@@ -421,7 +406,7 @@ export const AssetWorkspace = ({
       content: (
         <div>
           <p>已选 {selectedCount} 条资产，将统一退出日常资产管理。</p>
-          <p>归档后不参与列表、统计、分析和资产表格导出；历史数据与资产编号仍会保留。</p>
+          <p>归档后不参与列表、统计和资产表格导出；历史数据与资产编号仍会保留。</p>
           <p><strong>归档后可通过“已归档”筛选找到资产，并在详情设置中恢复状态。</strong></p>
         </div>
       ),
@@ -460,7 +445,7 @@ export const AssetWorkspace = ({
       ) : null}
       <div className="npcink-v3-toolbar-shell">
         <div className="npcink-v3-toolbar-title">
-          <Text strong>{activeScopeLabel}</Text>
+          <Segmented<AssetScope> aria-label="资产范围" value={assetScope} options={[...ASSET_SCOPE_OPTIONS]} onChange={onScopeChange} />
           <Tag bordered={false}>共 {assetsQuery.isError || assetsQuery.isPreviousData ? "-" : pagination?.totalItems ?? "-"} 条</Tag>
         </div>
         <div className="npcink-v3-toolbar">
@@ -501,7 +486,7 @@ export const AssetWorkspace = ({
                   className="npcink-v3-filter"
                 />
               </>
-            ) : assetScope === "computer" ? (
+            ) : (
               <Select
                 allowClear
                 placeholder="类型"
@@ -510,18 +495,6 @@ export const AssetWorkspace = ({
                 onChange={(value) => {
                   setPage(1);
                   setCategory(value);
-                }}
-                className="npcink-v3-filter"
-              />
-            ) : (
-              <Select
-                allowClear
-                placeholder="资产类型"
-                options={ASSET_TYPES}
-                value={assetType}
-                onChange={(value) => {
-                  setPage(1);
-                  setAssetType(value);
                 }}
                 className="npcink-v3-filter"
               />
@@ -578,6 +551,7 @@ export const AssetWorkspace = ({
               trigger={["click"]}
               menu={{
                 items: [
+                  { key: "import", label: "导入表格" },
                   { key: "export", label: "导出表格" },
                   { key: "save-filter", label: "保存筛选" },
                   { key: "batch", label: batchMode ? "退出批量模式" : "批量模式" },
@@ -590,7 +564,9 @@ export const AssetWorkspace = ({
                   })),
                 ],
                 onClick: ({ key }) => {
-                  if (key === "export") {
+                  if (key === "import") {
+                    setImportModalOpen(true);
+                  } else if (key === "export") {
                     setExportModalOpen(true);
                   } else if (key === "save-filter") {
                     saveCurrentFilter();
@@ -758,6 +734,16 @@ export const AssetWorkspace = ({
           await batchUpdateMutation.mutateAsync({ targets: selectedAssets, input });
         }}
       />
+      </DeferredPanel>
+      <DeferredPanel open={importModalOpen}>
+        <AssetImportModal
+          open={importModalOpen}
+          onClose={() => setImportModalOpen(false)}
+          onImported={(result) => {
+            invalidateAssetViews(queryClient);
+            setImportResult(result);
+          }}
+        />
       </DeferredPanel>
       <DeferredPanel open={exportModalOpen}>
       <AssetExportModal

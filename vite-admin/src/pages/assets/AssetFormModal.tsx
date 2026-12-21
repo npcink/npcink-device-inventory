@@ -1,8 +1,6 @@
 import { HelpLabel } from "@/components/HelpLabel";
-import { getSettings } from "@/services/v3";
 import type { AssetInput } from "@/type/v3";
-import { useQuery } from "@tanstack/react-query";
-import { DatePicker, Form, Input, InputNumber, Modal, Radio, Select } from "antd";
+import { DatePicker, Form, Input, InputNumber, Modal, Select } from "antd";
 import dayjs from "dayjs";
 import { useEffect, useMemo, useRef } from "react";
 import { assetFormValuesToInput, type AssetFormValues } from "@/pages/shared/assetForm";
@@ -12,16 +10,12 @@ import {
   isAllowedDepartment,
   normalizeDepartmentList,
 } from "@/pages/shared/departments";
-import {
-  calculateFinancialResidualValue,
-} from "@/pages/shared/finance";
 import { EDITABLE_STATUS_OPTIONS } from "@/pages/shared/options";
-import { formatMoney } from "@/pages/shared/presentation";
 
 const INITIAL_ASSET_VALUES: AssetFormValues = {
   assetType: "custom", department: DEFAULT_DEPARTMENT, status: "active",
-  purchasePrice: 0, secondHandMarketValue: 0, financialResidualValue: 0,
-  financialResidualMode: "auto", numbers: 1,
+  purchasePrice: 0, secondHandMarketValue: 0,
+  numbers: 1,
 };
 const amountRules = [{ validator: async (_: unknown, value: unknown) => {
   const text = String(value ?? "").trim();
@@ -41,24 +35,7 @@ export interface AssetFormModalProps {
 export const AssetFormModal = ({ open, saving, departmentOptions = [], onClose, onSubmit }: AssetFormModalProps) => {
   const [form] = Form.useForm<AssetFormValues>();
   const submitting = useRef(false);
-  const settingsQuery = useQuery(["v3-settings"], getSettings, { staleTime: 60_000 });
   const normalizedDepartmentOptions = useMemo(() => normalizeDepartmentList(departmentOptions), [departmentOptions]);
-  const watchedPurchasePrice = Form.useWatch("purchasePrice", form);
-  const watchedPurchaseDate = Form.useWatch("orderTime", form);
-  const watchedFinancialResidualMode = Form.useWatch("financialResidualMode", form);
-  const purchaseDate = String(watchedPurchaseDate || "");
-  const estimatedFinancialResidual = useMemo(() => {
-    const settings = settingsQuery.data;
-    if (!settings) {
-      return null;
-    }
-    return calculateFinancialResidualValue(
-      Number(watchedPurchasePrice || 0),
-      purchaseDate,
-      settings.depreciationPeriodMonths,
-      settings.defaultResidualRate
-    );
-  }, [settingsQuery.data, purchaseDate, watchedPurchasePrice]);
 
   useEffect(() => {
     if (!open) {
@@ -91,7 +68,7 @@ export const AssetFormModal = ({ open, saving, departmentOptions = [], onClose, 
           if (submitting.current) return;
           submitting.current = true;
           try {
-            await onSubmit(assetFormValuesToInput(values, null, settingsQuery.data));
+            await onSubmit(assetFormValuesToInput(values, null));
           } catch {
             // The REST client reports the failure; keep the form and allow retry.
           } finally {
@@ -170,10 +147,7 @@ export const AssetFormModal = ({ open, saving, departmentOptions = [], onClose, 
             <Form.Item name="secondHandMarketValue" label="二手市场价" rules={amountRules} validateTrigger="onBlur">
               <Input inputMode="decimal" suffix="¥" />
             </Form.Item>
-            <Form.Item name="financialResidualMode" label="账面净值方式">
-              <Radio.Group options={[{ label: "自动计算", value: "auto" }, { label: "手动设置", value: "manual" }]} />
-            </Form.Item>
-            <Form.Item name="financialResidualValue" label="手动账面净值" hidden={watchedFinancialResidualMode !== "manual"} rules={watchedFinancialResidualMode === "manual" ? amountRules : []} validateTrigger="onBlur">
+            <Form.Item name="financialResidualValue" label="手动账面净值" rules={amountRules} validateTrigger="onBlur">
               <Input inputMode="decimal" suffix="¥" />
             </Form.Item>
           </div>
@@ -210,9 +184,6 @@ export const AssetFormModal = ({ open, saving, departmentOptions = [], onClose, 
             >
               <DatePicker format="YYYY-MM-DD" placeholder="选择购置日期" allowClear className="npcink-v3-date-picker" />
             </Form.Item>
-            <div className="npcink-v3-finance-summary npcink-v3-finance-summary-inline">
-              <span>系统估算：{estimatedFinancialResidual === null ? "需要采购价和购置日期" : formatMoney(estimatedFinancialResidual)}</span>
-            </div>
           </div>
         </div>
       </Form>

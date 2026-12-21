@@ -19,28 +19,3 @@ export const fetchAssetComparison = async (id: number, signal?: AbortSignal) => 
   validate(page.data[0]);
   return page.data[0];
 };
-
-export const fetchComparisonObservations = async (signal?: AbortSignal): Promise<HardwareComparison[]> => {
-  const observations: HardwareComparison[] = [];
-  let afterAssetId = 0;
-  let throughAssetId = 0;
-  for (;;) {
-    const page = await getComparisonObservations(afterAssetId, throughAssetId, signal);
-    const { throughAssetId: upper, nextAfterAssetId: next } = page.pagination;
-    if (!Number.isSafeInteger(upper) || upper < 0 || (afterAssetId > 0 && upper !== throughAssetId)) {
-      throw new Error("历史采集分页游标无效，请刷新后重试");
-    }
-    throughAssetId = upper;
-    if (!Array.isArray(page.data)) throw invalid();
-    for (const row of page.data) {
-      validate(row);
-      if (row.assetId <= afterAssetId || row.assetId > upper) throw invalid();
-      observations.push(row);
-      afterAssetId = row.assetId;
-    }
-    if (next === null) return observations;
-    if (!page.data.length || next !== afterAssetId || next >= throughAssetId) {
-      throw new Error("历史采集分页游标无效，请刷新后重试");
-    }
-  }
-};

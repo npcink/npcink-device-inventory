@@ -32,15 +32,9 @@ wp npcink inventory value --user=admin
 
 输出 JSON。列表每页至多 25 条。`value` 包括未归档自定义资产，其他列表只查未归档电脑。`pagination.nextAfterAssetId` 不为 `null` 时，使用 `--after=<nextAfterAssetId> --through=<throughAssetId>` 继续，不要把第一页当成整站。总览的每日观测是次数而非设备数。只在受信任的运维环境使用，不授予 AI 通用服务器权限。详见[巡检边界与整改记录](docs/inventory-cli-review.md)。
 
-**更新候选**：在本仓库根目录、具有 WP-CLI 的受信任环境运行（本地 Node 22.22 或 24，无需安装前端依赖）：
+后台只保留资产台账、变更记录和设置。在台账“更多”导入或导出表格，在电脑详情核对最近两次采集，在设置中备份恢复。更新建议按需使用 `hardware` 查询配置；需要采购金额时再单独查询 `value`，按资产 ID 对齐。系统不再自动折旧或推荐淘汰。见 [AI 操作指南](AGENTS.md)。
 
-```sh
-node scripts/inventory-renewal.mjs --user=admin --path=/path/to/wordpress
-```
-
-这是本地分析脚本，不是第九条 WP 子命令，也不随插件 ZIP 单独提供。它自动读取 `hardware --planning` 各页，复用后台规则，输出候选、依据、估算净值和扫描范围。多站点仍需 `--url`。自然语言任务与安全边界见 [AI 操作指南](AGENTS.md)。
-
-后台入口：分析 → 硬件盘点 → 更新候选；电脑详情 → 硬件信息 → 最近两次采集对比；分析 → 盘点概览 → 导出硬件变化（可选字段）。
+旧 CSV 的“账面净值（估算）”列有值时，导入财务信息须先删除该列或核实后改为“登记净值”。旧 JSON 备份保留金额及来源，忽略已撤下的折旧、更新参数。参见 [精简决策与回退](docs/decisions/ADR-022-ledger-cli-simplification.md)。
 
 ## 组成
 
@@ -66,6 +60,7 @@ v3 使用统一资产模型，详细契约见 `docs/asset-data-model.md`。插�
 - `npcink_asset_identities`：资产身份与匹配信号。
 - `npcink_asset_observations`：客户端采集、导入或人工录入的资产快照。
 - `npcink_asset_events`：统一事件和审计时间线。
+- `npcink_identity_reviews`：开发版短期复核表，保存 7 天脱敏冲突记录；符合条件的上传可加密暂存最多 24 小时供管理员确认。不计入台账，不进入插件 JSON 备份。
 
 设备上传使用 schema 5 硬件事实。服务端会独立计算系统 UUID、主板序列号和永久 PCI MAC 三类 v2 身份；多条证据互相指向不同资产时返回 409，不自动合并。旧 v1 身份算法和升级定位已移除，详见 [`docs/identity-contract.md`](docs/identity-contract.md)。
 
@@ -107,7 +102,7 @@ v3 使用统一资产模型，详细契约见 `docs/asset-data-model.md`。插�
 - 备份恢复以当前字段 `secondHandMarketValue` 为准；允许 3.2.3 导出附带冗余 `residualValue`，但不使用它回填价格。缺少当前字段而只有旧字段时返回 422。恢复仅写入三种 v2 身份，备份中两种已停用 v1 身份计入跳过数量并提示；未知身份类型和扁平身份组返回 422。
 - 设备匹配标识按 `identity_type + identity_value` 全局去重；同一标识属于其他资产时视为冲突，备份内重复项会跳过并提示。
 - 电脑采集快照和变更记录要求备份内时间有效；缺失或无效时间不会被替换为当前时间，而是跳过并提示。
-- 设置只恢复保留天数、资产编号前缀、折旧参数、统计口径和卸载删除开关。上传授权码和客户端上传基础 URL 不会从备份恢复。
+- 设置只恢复保留天数、资产编号前缀、部门列表和卸载删除开关。上传授权码和客户端上传基础 URL 不会从备份恢复。
 - 导入会先保存原设置；如果表数据写入失败，会回滚表事务并恢复原设置。
 
 ## 认证与接口

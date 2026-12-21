@@ -1,13 +1,6 @@
-import type { Asset, AssetInput, InventorySettings } from "@/type/v3";
-import { firstText, getRecord } from "@/utils/hardwareAudit";
-import {
-  calculateFinancialResidualValue,
-  financialResidualMode,
-  type FinancialResidualMode,
-} from "@/pages/shared/finance";
-
+import type { Asset, AssetInput } from "@/type/v3";
+import { getRecord } from "@/utils/hardwareAudit";
 export type AssetFormValues = Omit<AssetInput, "metadata"> & {
-  financialResidualMode?: FinancialResidualMode;
   purpose?: string;
   numbers?: number;
   purchaser?: string;
@@ -21,8 +14,7 @@ export type AssetFormValues = Omit<AssetInput, "metadata"> & {
 
 export const assetFormValuesToInput = (
   values: AssetFormValues,
-  asset: Asset | null,
-  settings?: InventorySettings
+  asset: Asset | null
 ): AssetInput => {
   const metadata = getRecord(asset?.metadata);
   const existingPurchase = getRecord(metadata.purchase);
@@ -37,16 +29,9 @@ export const assetFormValuesToInput = (
   }
   if ("numbers" in values) purchase.numbers = Number(values.numbers || 0);
   const purchasePrice = "purchasePrice" in values ? Number(values.purchasePrice || 0) : asset?.purchasePrice || 0;
-  const mode = values.financialResidualMode || financialResidualMode(asset);
-  const purchaseDate = firstText(purchase.order_time);
-  const estimate = settings ? calculateFinancialResidualValue(
-    purchasePrice, purchaseDate, settings.depreciationPeriodMonths, settings.defaultResidualRate
-  ) : null;
-  const automaticInputsUnchanged = financialResidualMode(asset) === "auto" &&
-    purchasePrice === (asset?.purchasePrice || 0) && purchaseDate === firstText(existingPurchase.order_time);
-  const financialResidualValue = mode === "manual"
-    ? ("financialResidualValue" in values ? Number(values.financialResidualValue || 0) : asset?.financialResidualValue || 0)
-    : estimate ?? (automaticInputsUnchanged ? asset?.financialResidualValue || 0 : 0);
+  const entered = values.financialResidualValue;
+  const manual = entered != null && String(entered).trim() !== "";
+  const financialResidualValue = manual ? Number(entered) : asset?.financialResidualValue ?? 0;
 
   return {
     assetType: values.assetType,
@@ -64,7 +49,7 @@ export const assetFormValuesToInput = (
       ...metadata,
       ...("purpose" in values ? { purpose: values.purpose || "" } : {}),
       purchase,
-      finance: { ...getRecord(metadata.finance), financial_residual_mode: mode },
+      ...(manual ? { finance: { ...getRecord(metadata.finance), financial_residual_mode: "manual" } } : {}),
     },
   };
 };

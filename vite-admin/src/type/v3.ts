@@ -189,12 +189,6 @@ export interface InventorySettings {
   clientUploadBaseUrl: string;
   observationRetentionDays: number;
   assetNumberPrefix: string;
-  depreciationPeriodMonths: number;
-  defaultResidualRate: number;
-  renewalAgeYears: number;
-  renewalMinMemoryGb: number;
-  renewalMinDiskGb: number;
-  renewalMaxResidualRate: number;
   departments: string[];
   deleteDataOnUninstall: boolean;
   clientTokens: ClientToken[];

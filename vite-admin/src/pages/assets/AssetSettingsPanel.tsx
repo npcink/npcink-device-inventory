@@ -1,9 +1,9 @@
 import { HelpLabel } from "@/components/HelpLabel";
-import { getSettings, updateAsset } from "@/services/v3";
+import { updateAsset } from "@/services/v3";
 import type { Asset } from "@/type/v3";
 import { assetHardwareContext, firstText } from "@/utils/hardwareAudit";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { Button, DatePicker, Form, Input, InputNumber, Radio, Select, message } from "antd";
+import { useMutation } from "@tanstack/react-query";
+import { Button, DatePicker, Form, Input, InputNumber, Select, message } from "antd";
 import dayjs from "dayjs";
 import { useEffect, useMemo } from "react";
 import { customAssetInfo } from "@/pages/shared/assets";
@@ -16,7 +16,6 @@ import {
 } from "@/pages/shared/departments";
 import {
   assetPurchaseDateText,
-  calculateFinancialResidualValue,
   financialResidualMode,
 } from "@/pages/shared/finance";
 import {
@@ -24,7 +23,7 @@ import {
   DEFAULT_CUSTOM_CATEGORIES,
   EDITABLE_STATUS_OPTIONS,
 } from "@/pages/shared/options";
-import { computerDeviceType, formatDateInput, formatMoney } from "@/pages/shared/presentation";
+import { computerDeviceType, formatDateInput } from "@/pages/shared/presentation";
 
 export interface AssetSettingsPanelProps {
   asset: Asset;
@@ -35,31 +34,14 @@ export interface AssetSettingsPanelProps {
 
 export const AssetSettingsPanel = ({ asset, departmentOptions = [], onUpdated, onArchive }: AssetSettingsPanelProps) => {
   const [form] = Form.useForm<AssetFormValues>();
-  const settingsQuery = useQuery(["v3-settings"], getSettings, { staleTime: 60_000 });
   const settingsHardware = assetHardwareContext(asset);
   const primaryIp = firstText(settingsHardware.extracted.primaryIp, settingsHardware.manualHardware.ip);
   const normalizedDepartmentOptions = useMemo(
     () => normalizeDepartmentList(departmentOptions),
     [departmentOptions]
   );
-  const watchedPurchasePrice = Form.useWatch("purchasePrice", form);
-  const watchedPurchaseDate = Form.useWatch("orderTime", form);
-  const watchedFinancialResidualMode = Form.useWatch("financialResidualMode", form);
-  const purchasePrice = Number(watchedPurchasePrice || 0);
-  const estimatedFinancialResidual = useMemo(() => {
-    const settings = settingsQuery.data;
-    if (!settings) {
-      return null;
-    }
-    return calculateFinancialResidualValue(
-      purchasePrice,
-      String(watchedPurchaseDate || ""),
-      settings.depreciationPeriodMonths,
-      settings.defaultResidualRate
-    );
-  }, [purchasePrice, settingsQuery.data, watchedPurchaseDate]);
   const updateMutation = useMutation(
-    (values: AssetFormValues) => updateAsset(asset.uuid, assetFormValuesToInput(values, asset, settingsQuery.data)),
+    (values: AssetFormValues) => updateAsset(asset.uuid, assetFormValuesToInput(values, asset)),
     {
       onSuccess: (updated) => {
         onUpdated(updated);
@@ -78,8 +60,7 @@ export const AssetSettingsPanel = ({ asset, departmentOptions = [], onUpdated, o
       category: computerDeviceType(asset.category),
       purchasePrice: asset.purchasePrice,
       secondHandMarketValue: asset.secondHandMarketValue,
-      financialResidualValue: asset.financialResidualValue,
-      financialResidualMode: financialResidualMode(asset),
+      financialResidualValue: financialResidualMode(asset) === "manual" ? asset.financialResidualValue : undefined,
       orderTime: formatDateInput(assetPurchaseDateText(asset)),
     });
   }, [asset, form]);
@@ -148,10 +129,7 @@ export const AssetSettingsPanel = ({ asset, departmentOptions = [], onUpdated, o
             <Form.Item name="secondHandMarketValue" label="二手市场价">
               <InputNumber min={0} precision={2} className="npcink-v3-number" addonAfter="¥" />
             </Form.Item>
-            <Form.Item name="financialResidualMode" label="账面净值方式">
-              <Radio.Group options={[{ label: "自动计算", value: "auto" }, { label: "手动设置", value: "manual" }]} />
-            </Form.Item>
-            <Form.Item name="financialResidualValue" label="手动账面净值" hidden={watchedFinancialResidualMode !== "manual"}>
+            <Form.Item name="financialResidualValue" label="登记净值（留空保留原值）">
               <InputNumber min={0} precision={2} className="npcink-v3-number" addonAfter="¥" />
             </Form.Item>
           </div>
@@ -172,9 +150,6 @@ export const AssetSettingsPanel = ({ asset, departmentOptions = [], onUpdated, o
                 className="npcink-v3-date-picker"
               />
             </Form.Item>
-            <div className="npcink-v3-finance-summary npcink-v3-finance-summary-inline">
-              <span>系统估算：{estimatedFinancialResidual === null ? "需要采购价和购置日期" : formatMoney(estimatedFinancialResidual)}</span>
-            </div>
           </div>
         </div>
 
@@ -198,25 +173,8 @@ export const CUSTOM_PLATFORM_EDIT_OPTIONS = ["京东", "淘宝", "闲鱼", "微�
 
 export const CustomAssetSettingsPanel = ({ asset, departmentOptions = [], onUpdated, onArchive }: AssetSettingsPanelProps) => {
   const [form] = Form.useForm<AssetFormValues>();
-  const settingsQuery = useQuery(["v3-settings"], getSettings, { staleTime: 60_000 });
   const info = useMemo(() => customAssetInfo(asset), [asset]);
   const normalizedDepartmentOptions = useMemo(() => normalizeDepartmentList(departmentOptions), [departmentOptions]);
-  const watchedPurchasePrice = Form.useWatch("purchasePrice", form);
-  const watchedPurchaseDate = Form.useWatch("orderTime", form);
-  const watchedFinancialResidualMode = Form.useWatch("financialResidualMode", form);
-  const purchasePrice = Number(watchedPurchasePrice || 0);
-  const estimatedFinancialResidual = useMemo(() => {
-    const settings = settingsQuery.data;
-    if (!settings) {
-      return null;
-    }
-    return calculateFinancialResidualValue(
-      purchasePrice,
-      String(watchedPurchaseDate || ""),
-      settings.depreciationPeriodMonths,
-      settings.defaultResidualRate
-    );
-  }, [purchasePrice, settingsQuery.data, watchedPurchaseDate]);
   const categoryOptions = useMemo(
     () =>
       Array.from(new Set([...DEFAULT_CUSTOM_CATEGORIES, asset.category].map((item) => String(item || "").trim()).filter(Boolean)))
@@ -225,7 +183,7 @@ export const CustomAssetSettingsPanel = ({ asset, departmentOptions = [], onUpda
     [asset.category]
   );
   const updateMutation = useMutation(
-    (values: AssetFormValues) => updateAsset(asset.uuid, assetFormValuesToInput(values, asset, settingsQuery.data)),
+    (values: AssetFormValues) => updateAsset(asset.uuid, assetFormValuesToInput(values, asset)),
     {
       onSuccess: (updated) => {
         onUpdated(updated);
@@ -244,8 +202,7 @@ export const CustomAssetSettingsPanel = ({ asset, departmentOptions = [], onUpda
       purpose: info.purpose,
       purchasePrice: asset.purchasePrice,
       secondHandMarketValue: asset.secondHandMarketValue,
-      financialResidualValue: asset.financialResidualValue,
-      financialResidualMode: financialResidualMode(asset),
+      financialResidualValue: financialResidualMode(asset) === "manual" ? asset.financialResidualValue : undefined,
       numbers: Number(info.quantity || 0) || undefined,
       purchaser: info.purchaser,
       platform: info.platform,
@@ -320,10 +277,7 @@ export const CustomAssetSettingsPanel = ({ asset, departmentOptions = [], onUpda
             <Form.Item name="secondHandMarketValue" label="二手市场价">
               <InputNumber min={0} precision={2} className="npcink-v3-number" addonAfter="¥" />
             </Form.Item>
-            <Form.Item name="financialResidualMode" label="账面净值方式">
-              <Radio.Group options={[{ label: "自动计算", value: "auto" }, { label: "手动设置", value: "manual" }]} />
-            </Form.Item>
-            <Form.Item name="financialResidualValue" label="手动账面净值" hidden={watchedFinancialResidualMode !== "manual"}>
+            <Form.Item name="financialResidualValue" label="登记净值（留空保留原值）">
               <InputNumber min={0} precision={2} className="npcink-v3-number" addonAfter="¥" />
             </Form.Item>
             <Form.Item name="numbers" label="采购数量">
@@ -372,9 +326,6 @@ export const CustomAssetSettingsPanel = ({ asset, departmentOptions = [], onUpda
             >
               <DatePicker format="YYYY-MM-DD" placeholder="选择购置日期" allowClear className="npcink-v3-date-picker" />
             </Form.Item>
-            <div className="npcink-v3-finance-summary npcink-v3-finance-summary-inline">
-              <span>系统估算：{estimatedFinancialResidual === null ? "需要采购价和购置日期" : formatMoney(estimatedFinancialResidual)}</span>
-            </div>
             <Form.Item name="link" label="商品链接" className="npcink-v3-custom-settings-wide">
               <Input placeholder="商品链接或备注" />
             </Form.Item>

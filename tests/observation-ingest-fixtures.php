@@ -178,7 +178,8 @@ class Npcink_Device_Inventory_Observation_Repository
 
 	public $receipt = null;
 	public $last_created;
-	public function find_by_upload_id($uuid) { return $this->receipt; }
+	public $receipt_reads = 0;
+	public function find_by_upload_id($uuid) { ++$this->receipt_reads; return $this->receipt; }
 	public function create($asset_id, $input)
 	{
 		if ($this->fail_create) { return null; }
@@ -502,6 +503,12 @@ $assets->assets[11]['status'] = 'active';
 $result = $service->ingest(npcink_ingest_payload());
 npcink_ingest_assert(is_wp_error($result) && $result->code === 'observation_create_failed', 'a repository write failure must fail the upload');
 npcink_ingest_assert($wpdb->commands === array('START TRANSACTION', 'ROLLBACK'), 'a failed latest pointer must never commit partial data');
+
+$wpdb = new Npcink_Ingest_Transaction_Fake_Wpdb();
+$wpdb->fail_rollback = true;
+$observations->receipt_reads = 0;
+$result = $service->ingest(npcink_ingest_payload());
+npcink_ingest_assert(is_wp_error($result) && $result->code === 'transaction_rollback_failed' && $observations->receipt_reads === 1, 'Failed rollback must not read an uncommitted receipt as a competing upload.');
 
 foreach (array('2099-01-01T00:00:00Z', '2026-02-30T12:00:00Z', 'tomorrow', 'not-a-date') as $invalid_time) {
 	$wpdb = new Npcink_Ingest_Transaction_Fake_Wpdb();

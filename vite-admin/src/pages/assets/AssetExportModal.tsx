@@ -1,5 +1,5 @@
 import { HelpLabel } from "@/components/HelpLabel";
-import { getAsset, getAssets, getSettings } from "@/services/v3";
+import { getAsset, getAssets } from "@/services/v3";
 import type { Asset, AssetListParams } from "@/type/v3";
 import { useQuery } from "@tanstack/react-query";
 import { Alert, Button, Checkbox, Empty, Modal, Radio, Space, Typography, message } from "antd";
@@ -51,7 +51,6 @@ export const AssetExportModal = ({
   selectedAssets = [],
   onClose,
 }: AssetExportModalProps) => {
-  const settingsQuery = useQuery(["v3-settings"], getSettings, { enabled: open, staleTime: 60_000 });
   const [scope, setScope] = useState<AssetExportScope>("current-filter");
   const [fieldKeys, setFieldKeys] = useState<AssetExportFieldKey[]>(DEFAULT_ASSET_EXPORT_FIELD_KEYS);
   const [format, setFormat] = useState<AssetExportFormat>("xlsx");
@@ -112,14 +111,12 @@ export const AssetExportModal = ({
   const knownScopeTotal = scope === "selected" ? selectedExportAssets.length : previewQuery.data?.pagination.totalItems;
   const exceedsHardwareLimit = needsHardware && (knownScopeTotal ?? 0) > MAX_FULL_HARDWARE_ASSETS;
   const hardwareLimitMessage = `含硬件字段的单次导出最多 ${MAX_FULL_HARDWARE_ASSETS} 条，请缩小范围或取消硬件字段。`;
-  const needsSettings = fieldKeys.includes("financialResidualValue");
-  const settingsReady = !needsSettings || Boolean(settingsQuery.data) && !settingsQuery.isError;
 
   const toggleField = (key: AssetExportFieldKey, checked: boolean) => {
     setFieldKeys((keys) => checked ? [...keys, key] : keys.filter((item) => item !== key));
   };
   const exportAssets = async () => {
-    if (!settingsReady || exporting) return;
+    if (exporting) return;
     if (!fieldKeys.length) {
       message.warning("请至少选择一个导出字段");
       return;
@@ -143,9 +140,9 @@ export const AssetExportModal = ({
         return;
       }
       if (format === "xlsx") {
-        await exportAssetWorkbook(assets, fieldKeys, settingsQuery.data);
+        await exportAssetWorkbook(assets, fieldKeys);
       } else {
-        downloadCsvFile(`${assetExportName(assets)}-${Date.now()}.csv`, assetsToCsv(assets, fieldKeys, settingsQuery.data));
+        downloadCsvFile(`${assetExportName(assets)}-${Date.now()}.csv`, assetsToCsv(assets, fieldKeys));
       }
       message.success(`已导出 ${assets.length} 条资产`);
       setPreviewOpen(false);
@@ -186,19 +183,12 @@ export const AssetExportModal = ({
       className="npcink-v3-export-modal"
       footer={[
         <Button key="cancel" onClick={onClose}>取消</Button>,
-        <Button key="preview" disabled={!fieldKeys.length || !settingsReady} onClick={() => setPreviewOpen(true)}>预览表格</Button>,
-        <Button key="export" type="primary" loading={exporting} disabled={!fieldKeys.length || !settingsReady || exceedsHardwareLimit} onClick={exportAssets}>{format === "xlsx" ? "导出 Excel" : "导出 CSV"}</Button>,
+        <Button key="preview" disabled={!fieldKeys.length} onClick={() => setPreviewOpen(true)}>预览表格</Button>,
+        <Button key="export" type="primary" loading={exporting} disabled={!fieldKeys.length || exceedsHardwareLimit} onClick={exportAssets}>{format === "xlsx" ? "导出 Excel" : "导出 CSV"}</Button>,
       ]}
     >
       <div className="npcink-v3-export-config">
         {exceedsHardwareLimit ? <Alert type="warning" showIcon message={hardwareLimitMessage} /> : null}
-        {needsSettings && settingsQuery.isError ? <Alert
-          type="error"
-          showIcon
-          message="折旧设置加载失败"
-          description="重试成功后才能预览和导出账面净值，也可取消选择该字段。"
-          action={<Button onClick={() => settingsQuery.refetch()}>重试</Button>}
-        /> : needsSettings && !settingsQuery.data ? <Text role="status">正在加载折旧设置…</Text> : null}
         <section>
           <Text strong><HelpLabel label="文件格式" description="Excel 按固定配色标记状态单元格；CSV 不保存颜色和单元格样式，预览窗口仅展示数据内容。" /></Text>
           <Radio.Group
@@ -223,11 +213,7 @@ export const AssetExportModal = ({
         <section>
           <div className="npcink-v3-export-section-head"><Text strong>导出字段</Text><Text type="secondary">已选 {fieldKeys.length} 个</Text></div>
           <div className="npcink-v3-export-field-toolbar">
-            <div><Text type="secondary">常用方案</Text><Space wrap size={6}>
-              <Button type="primary" ghost size="small" onClick={() => setFieldKeys(DEFAULT_ASSET_EXPORT_FIELD_KEYS)}>常用台账</Button>
-              <Button size="small" onClick={() => setFieldKeys(["assetNumber", "name", "ownerName", "department", "status", "purchasePrice", "secondHandMarketValue", "financialResidualValue", "purchaseDate"])}>财务台账</Button>
-              <Button size="small" onClick={() => setFieldKeys(["assetNumber", "ownerName", "department", "status", "cpu", "memory", "disk", "graphics", "deviceModel", "baseboard", "ip"])}>硬件配置</Button>
-            </Space></div>
+              <Button type="primary" ghost size="small" onClick={() => setFieldKeys(DEFAULT_ASSET_EXPORT_FIELD_KEYS)}>恢复默认字段</Button>
             <Space size={6}><Button size="small" onClick={() => setFieldKeys(ASSET_EXPORT_FIELDS.map((field) => field.key))}>全选</Button><Button danger type="text" size="small" onClick={() => setFieldKeys([])}>清空</Button></Space>
           </div>
           <div className="npcink-v3-export-fields">
@@ -254,7 +240,7 @@ export const AssetExportModal = ({
       destroyOnHidden
       footer={[
         <Button key="back" onClick={() => setPreviewOpen(false)}>返回修改</Button>,
-        <Button key="export" type="primary" loading={exporting} disabled={!fieldKeys.length || !settingsReady || exceedsHardwareLimit || previewLoading || previewError} onClick={exportAssets}>{format === "xlsx" ? "确认导出 Excel" : "确认导出 CSV"}</Button>,
+        <Button key="export" type="primary" loading={exporting} disabled={!fieldKeys.length || exceedsHardwareLimit || previewLoading || previewError} onClick={exportAssets}>{format === "xlsx" ? "确认导出 Excel" : "确认导出 CSV"}</Button>,
       ]}
     >
       <div className="npcink-v3-export-preview-summary">
@@ -262,12 +248,6 @@ export const AssetExportModal = ({
         <Text type="secondary">{previewTotalText} · {fieldKeys.length} 列 · {format === "xlsx" ? "Excel" : "CSV"}{format === "xlsx" ? " · 状态单元格着色" : ""}</Text>
       </div>
       {exceedsHardwareLimit ? <Alert type="warning" showIcon message={hardwareLimitMessage} /> : null}
-      {needsSettings && settingsQuery.isError ? <Alert
-        type="error"
-        showIcon
-        message="折旧设置加载失败"
-        action={<Button onClick={() => settingsQuery.refetch()}>重试</Button>}
-      /> : null}
       {previewError ? <Alert
         type="error"
         showIcon
@@ -275,11 +255,11 @@ export const AssetExportModal = ({
         action={<Button onClick={() => scope === "selected" ? selectedPreviewQuery.refetch() : previewQuery.refetch()}>重试</Button>}
       /> : previewLoading ? <div className="npcink-v3-export-preview-loading" role="status">正在加载预览…</div> : (
       <div className="npcink-v3-export-preview-table is-fullscreen">
-        {fieldKeys.length && settingsReady && previewAssets.length ? <table><thead><tr>{previewFields.map((field) => <th key={field.key}>{field.label}</th>)}</tr></thead><tbody>{previewAssets.map((asset) => <tr key={asset.uuid}>{previewFields.map((field) => {
+        {fieldKeys.length && previewAssets.length ? <table><thead><tr>{previewFields.map((field) => <th key={field.key}>{field.label}</th>)}</tr></thead><tbody>{previewAssets.map((asset) => <tr key={asset.uuid}>{previewFields.map((field) => {
           const color = format === "xlsx" && field.key === "status" ? ASSET_EXPORT_STATUS_COLORS[asset.status] : undefined;
-          const value = String(field.value(asset, settingsQuery.data) ?? "");
+          const value = String(field.value(asset) ?? "");
           return <td key={field.key} style={color ? { backgroundColor: color } : undefined} title={value}>{value || "-"}</td>;
-        })}</tr>)}</tbody></table> : settingsReady ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={fieldKeys.length ? "当前范围没有可导出的未归档资产" : "请选择至少一个导出字段"} /> : null}
+        })}</tr>)}</tbody></table> : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={fieldKeys.length ? "当前范围没有可导出的未归档资产" : "请选择至少一个导出字段"} />}
       </div>
       )}
     </Modal>

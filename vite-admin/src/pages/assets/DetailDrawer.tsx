@@ -6,7 +6,6 @@ import {
   getAssetEvents,
   getAssetIdentities,
   getAssetObservations,
-  getSettings,
 } from "@/services/v3";
 import type { Asset, AssetEvent, AssetEventInput, AssetIdentity, AssetObservation, JsonRecord } from "@/type/v3";
 import { assetHardwareContext, firstText, formatBytes, hardwareMemoryBytes } from "@/utils/hardwareAudit";
@@ -31,7 +30,6 @@ import { automaticChangeRows, manualRecordItem, manualRecordOperator } from "@/p
 import {
   assetPurchaseRecord,
   effectiveFinancialResidualValue,
-  financialResidualMode,
   isComputerAsset,
 } from "@/pages/shared/finance";
 import {
@@ -98,7 +96,6 @@ const DetailDrawerContent = ({
     retry: false,
   });
   const debugEnabled = enabled && isComputerAsset(asset) && activeTab === "debug";
-  const settingsQuery = useQuery(["v3-settings"], getSettings, { enabled, staleTime: 60_000 });
   const identitiesQuery = useQuery(
     ["v3-asset-identities", uuid],
     () => getAssetIdentities(uuid || ""),
@@ -131,8 +128,8 @@ const DetailDrawerContent = ({
     [asset, hardwareContext]
   );
   const allDetailSections = useMemo(
-    () => (asset ? groupDetailSections(hardwareDetailSections(asset, hardwareContext, settingsQuery.data)) : []),
-    [asset, hardwareContext, settingsQuery.data]
+    () => (asset ? groupDetailSections(hardwareDetailSections(asset, hardwareContext)) : []),
+    [asset, hardwareContext]
   );
   const detailSections = useMemo(
     () => visibleDetailSections(allDetailSections, showEmptyDetailFields),
@@ -176,8 +173,7 @@ const DetailDrawerContent = ({
   const purchaseDate = firstText(purchaseRecord.order_time);
   const purchasePrice = Number(asset?.purchasePrice || 0);
   const secondHandMarketValue = Number(asset?.secondHandMarketValue || 0);
-  const financialResidualValue = asset ? effectiveFinancialResidualValue(asset, settingsQuery.data) : null;
-  const activeFinancialResidualMode = financialResidualMode(asset);
+  const financialResidualValue = asset ? effectiveFinancialResidualValue(asset) : null;
   const hasPurchasePrice = purchasePrice > 0;
   const createEventMutation = useMutation(
     (input: AssetEventInput) => createAssetEvent(uuid || "", input),
@@ -323,8 +319,7 @@ const DetailDrawerContent = ({
             <div><span>二手市场价</span><strong>{secondHandMarketValue > 0 ? formatMoney(secondHandMarketValue) : "未登记"}</strong></div>
             <div className="is-emphasis">
               <span className="npcink-v3-finance-label">
-                账面净值（估算）
-                <em>{activeFinancialResidualMode === "manual" ? "手动" : "自动"}</em>
+                登记净值
               </span>
               <strong>{financialResidualValue === null ? "暂无法确定" : formatMoney(financialResidualValue)}</strong>
             </div>
@@ -447,7 +442,7 @@ const DetailDrawerContent = ({
               children: (
                 <Space direction="vertical" size={12} className="npcink-v3-detail-stack">
                   {eventsQuery.isError ? <Alert type="error" showIcon message="变更记录加载失败" action={<Button onClick={() => eventsQuery.refetch()}>重试</Button>} /> : null}
-                  {(eventsQuery.data?.pagination.totalPages || 0) > 1 ? <Text type="secondary">此处展示最近 30 条记录中的自动变更；更多历史请到“变更数据”查看。</Text> : null}
+                  {(eventsQuery.data?.pagination.totalPages || 0) > 1 ? <Text type="secondary">此处展示最近 30 条记录中的自动变更；更多历史请到“变更记录”查看。</Text> : null}
                   <Text type="secondary">
                     自动记录字段：姓名、状态、编号、部门、IP、采购价、二手市场价、账面净值
                   </Text>
@@ -515,7 +510,7 @@ const DetailDrawerContent = ({
               children: (
                 <Space direction="vertical" size={12} className="npcink-v3-detail-stack">
                   {eventsQuery.isError ? <Alert type="error" showIcon message="变更记录加载失败" action={<Button onClick={() => eventsQuery.refetch()}>重试</Button>} /> : null}
-                  {(eventsQuery.data?.pagination.totalPages || 0) > 1 ? <Text type="secondary">此处展示最近 30 条记录中的手动记录；更多历史请到“变更数据”查看。</Text> : null}
+                  {(eventsQuery.data?.pagination.totalPages || 0) > 1 ? <Text type="secondary">此处展示最近 30 条记录中的手动记录；更多历史请到“变更记录”查看。</Text> : null}
                   <div className="npcink-v3-manual-record-toolbar">
                     <Input
                       allowClear

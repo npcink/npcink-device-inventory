@@ -130,7 +130,7 @@ export const ChangeWorkspace = () => {
           setPage(nextPagination.current || 1);
           setPageSize(nextPagination.pageSize || 20);
         }}
-        locale={{ emptyText: eventsQuery.isError ? null : <Empty description={eventMode === "all" ? "暂无变更数据" : "当前来源暂无记录，可切换到「全部」"} /> }}
+        locale={{ emptyText: eventsQuery.isError ? null : <Empty description={eventMode === "all" ? "暂无变更记录" : "当前来源暂无记录，可切换到「全部」"} /> }}
       />
     </div>
   );

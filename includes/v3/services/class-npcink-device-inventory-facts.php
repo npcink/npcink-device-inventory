@@ -233,14 +233,6 @@ class Npcink_Device_Inventory_Facts
 		return array($source, $hardware, $snapshot);
 	}
 
-	public static function planning($row)
-	{
-		list($source, $hardware) = self::current_hardware(self::decode($row['metadata_json']), self::decode($row['summary_json']), self::decode($row['hardware_json']));
-		$item = self::value($row);
-		unset($item['secondHandMarketValue']);
-		return $item + array('hardwareSource' => $source, 'memoryBytes' => $hardware['memoryBytes'], 'diskBytes' => $hardware['diskBytes']);
-	}
-
 	public static function quality($row, $metadata, $summary, $snapshot)
 	{
 		list($source, $hardware, $snapshot) = self::current_hardware($metadata, $summary, $snapshot);

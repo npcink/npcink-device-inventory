@@ -1,7 +1,4 @@
-import { inventoryDay } from "./inventoryTime";
-import { SiteTimezone } from "@/utils";
-import { carryingValue, estimate, renewal, residualMode } from "./planning";
-import type { Asset, InventorySettings, JsonRecord } from "@/type/v3";
+import type { Asset, JsonRecord } from "@/type/v3";
 import { firstText, getRecord } from "@/utils/hardwareAudit";
 import { formatDate, formatDateOnly, formatLedgerDate, formatLedgerDateOnly } from "@/pages/shared/presentation";
 
@@ -18,34 +15,17 @@ export const assetPurchaseDateText = (asset: Asset) => {
   return firstText(purchase.order_time);
 };
 
-const siteDay = (now = new Date()) => inventoryDay(now, SiteTimezone);
-
-export const calculateFinancialResidualValue = (
-  price: number, date: string, depreciationPeriodMonths: number, defaultResidualRate: number, now = new Date()
-) => estimate(price, date, { depreciationPeriodMonths, defaultResidualRate }, siteDay(now));
-
-export type FinancialResidualMode = "auto" | "manual";
-export const financialResidualMode = (asset?: Asset | null): FinancialResidualMode =>
-  residualMode(getRecord(asset?.metadata?.finance).financial_residual_mode, asset?.financialResidualValue ?? 0);
-
-const valueFacts = (asset: Asset) => ({
-  status: asset.status, purchasePrice: asset.purchasePrice, purchaseDate: assetPurchaseDateText(asset),
-  configuredResidualMode: financialResidualMode(asset), recordedFinancialResidualValue: asset.financialResidualValue,
-});
-
-export const calculatedFinancialResidualForAsset = (asset: Asset, settings?: InventorySettings) =>
-  settings ? estimate(asset.purchasePrice, assetPurchaseDateText(asset), settings, siteDay()) : null;
-
-export const effectiveFinancialResidualValue = (asset: Asset, settings?: InventorySettings): number | null =>
-  carryingValue(valueFacts(asset), settings, siteDay());
-
-export const renewalForAsset = (asset: Asset, settings: InventorySettings, now: Date) => {
-  const { memoryBytes, diskBytes } = asset.inventoryHardware!;
-  return renewal({ ...valueFacts(asset), assetType: asset.assetType, memoryBytes, diskBytes }, settings, siteDay(now));
+export const financialResidualMode = (asset?: Asset | null) => {
+  const mode = getRecord(asset?.metadata?.finance).financial_residual_mode;
+  return mode === "manual" || mode === "auto" ? mode : (asset?.financialResidualValue ?? 0) > 0 ? "manual" : "auto";
 };
+
+// Never present an old automatic estimate as a manually recorded amount.
+export const effectiveFinancialResidualValue = (asset: Asset): number | null =>
+  asset.status === "retired" ? 0 : financialResidualMode(asset) === "manual" ? asset.financialResidualValue : null;
 
 export const assetUpdateTimeText = (asset: Asset) =>
   asset.latestObservation?.observedAt ? formatDate(asset.latestObservation.observedAt) : formatLedgerDate(asset.updatedAt);
 
 export const assetUpdateDateText = (asset: Asset) =>
-  asset.latestObservation?.observedAt ? formatDateOnly(asset.latestObservation.observedAt) : formatLedgerDateOnly(asset.updatedAt);
+  asset.latestObservation?.observedAt ? formatDateOnly(asset.latestObservation.observedAt) : isComputerAsset(asset) ? "暂无记录" : formatLedgerDateOnly(asset.updatedAt);

@@ -31,9 +31,9 @@ export const AUTO_RECORD_FIELDS: Record<string, string> = {
   purchase_price: "采购价",
   depreciation: "二手市场价",
   secondHandMarketValue: "二手市场价",
-  financialResidualValue: "账面净值（估算）",
+  financialResidualValue: "登记净值",
   residual_value: "二手市场价",
-  financial_residual_value: "账面净值（估算）",
+  financial_residual_value: "登记净值",
 };
 
 export const normalizeAutoRecordField = (fieldName: string) => {

@@ -4,8 +4,6 @@ import { CustomAssetSettingsPanel } from "@/pages/assets/AssetSettingsPanel";
 import { customAssetInfo } from "@/pages/shared/assets";
 import { AutoChangeRow } from "@/pages/shared/events";
 import { effectiveFinancialResidualValue } from "@/pages/shared/finance";
-import { getSettings } from "@/services/v3";
-import { useQuery } from "@tanstack/react-query";
 import { fieldText, formatDateOnly, formatLedgerDate, formatMoney } from "@/pages/shared/presentation";
 
 export interface CustomAssetDetailProps {
@@ -34,8 +32,7 @@ export const CustomAssetDetail = ({
   onRetryRecords,
 }: CustomAssetDetailProps) => {
   const info = customAssetInfo(asset);
-  const settingsQuery = useQuery(["v3-settings"], getSettings, { staleTime: 60_000 });
-  const netValue = effectiveFinancialResidualValue(asset, settingsQuery.data);
+  const netValue = effectiveFinancialResidualValue(asset);
   const productLink = /^https?:\/\//i.test(info.link) ? info.link : "";
   const infoItem = (label: string, value: unknown, tone: "default" | "primary" | "status" = "default") => (
     <div className={`npcink-v3-custom-info-item is-${tone}`}>
@@ -70,7 +67,7 @@ export const CustomAssetDetail = ({
                     {infoItem("采购数量", info.quantityText)}
                     {infoItem("采购总价", info.priceText, "primary")}
                     {infoItem("二手市场价", formatMoney(asset.secondHandMarketValue))}
-                    {infoItem("账面净值", netValue === null ? "未知" : formatMoney(netValue))}
+                    {infoItem("登记净值", netValue === null ? "未知" : formatMoney(netValue))}
                     {infoItem("当前状态", info.status, "status")}
                     {infoItem("设备分类", info.category)}
                   </div>
@@ -104,8 +101,8 @@ export const CustomAssetDetail = ({
           children: (
             <>
             {recordsError ? <Alert type="error" showIcon message="变更记录加载失败" action={<Button onClick={onRetryRecords}>重试</Button>} /> : null}
-            {recordsTruncated ? <Typography.Text type="secondary">此处展示最近 30 条记录中的自动变更；更多历史请到“变更数据”查看。</Typography.Text> : null}
-            <Typography.Text type="secondary">后台录入、导入和批量修改请在「变更数据」中查看。</Typography.Text>
+            {recordsTruncated ? <Typography.Text type="secondary">此处展示最近 30 条记录中的自动变更；更多历史请到“变更记录”查看。</Typography.Text> : null}
+            <Typography.Text type="secondary">后台录入、导入和批量修改请在「变更记录」中查看。</Typography.Text>
             <Table
               loading={recordsLoading}
               rowKey="key"

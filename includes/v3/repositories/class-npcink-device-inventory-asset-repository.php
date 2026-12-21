@@ -189,7 +189,7 @@ class Npcink_Device_Inventory_Asset_Repository
 		$fields = 'a.id, a.asset_number, a.department, a.status';
 		$params = array($table);
 		$join = '';
-		if ($view === 'value' || $view === 'planning') {
+		if ($view === 'value') {
 			$fields .= ', a.asset_type, a.purchase_price, a.residual_value, a.financial_residual_value, a.metadata_json';
 		}
 		if ($view !== 'value') {
@@ -198,8 +198,6 @@ class Npcink_Device_Inventory_Asset_Repository
 			$fields .= ', o.observed_at';
 			if ($view === 'identity') {
 				$fields .= ', o.hardware_json';
-			} elseif ($view === 'planning') {
-				$fields .= ', o.summary_json, o.hardware_json';
 			} elseif ($view !== 'collection') {
 				$fields .= ', a.name, a.owner_name, a.metadata_json, o.summary_json, o.hardware_json';
 			}

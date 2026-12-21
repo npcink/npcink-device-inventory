@@ -1,11 +1,10 @@
-import type { Asset, AssetType, InventorySettings, JsonRecord } from "@/type/v3";
+import type { Asset, AssetType, JsonRecord } from "@/type/v3";
 import { assetHardwareContext, firstText, formatBytes, getRecord } from "@/utils/hardwareAudit";
 import { DEFAULT_DEPARTMENT, isAllowedDepartment } from "@/pages/shared/departments";
 import {
   assetPurchaseDateText,
   assetUpdateTimeText,
   effectiveFinancialResidualValue,
-  financialResidualMode,
   isComputerAsset,
 } from "@/pages/shared/finance";
 import {
@@ -153,7 +152,7 @@ export const ASSET_EXPORT_FIELDS: Array<{
   label: string;
   group: "基础信息" | "财务信息" | "硬件信息" | "系统信息";
   defaultChecked?: boolean;
-  value: (asset: Asset, settings?: InventorySettings) => unknown;
+  value: (asset: Asset) => unknown;
 }> = [
   { key: "assetNumber", label: "资产编号", group: "基础信息", defaultChecked: true, value: (asset) => asset.assetNumber },
   { key: "name", label: "资产名称", group: "基础信息", defaultChecked: true, value: (asset) => asset.name },
@@ -164,7 +163,7 @@ export const ASSET_EXPORT_FIELDS: Array<{
   { key: "category", label: "设备类型 / 分类", group: "基础信息", defaultChecked: true, value: (asset) => isComputerAsset(asset) ? computerDeviceType(asset.category) : asset.category },
   { key: "purchasePrice", label: "采购价", group: "财务信息", defaultChecked: true, value: (asset) => asset.purchasePrice },
   { key: "secondHandMarketValue", label: "二手市场价", group: "财务信息", defaultChecked: true, value: (asset) => asset.secondHandMarketValue },
-  { key: "financialResidualValue", label: "账面净值（估算）", group: "财务信息", defaultChecked: true, value: effectiveFinancialResidualValue },
+  { key: "financialResidualValue", label: "登记净值", group: "财务信息", defaultChecked: true, value: effectiveFinancialResidualValue },
   { key: "purchaseDate", label: "购置日期", group: "财务信息", value: assetPurchaseDateText },
   { key: "cpu", label: "CPU", group: "硬件信息", defaultChecked: true, value: (asset) => assetHardwareContext(asset).extracted.cpu },
   {
@@ -207,11 +206,11 @@ export const assetExportName = (assets: Asset[]) => !assets.length ? "资产台�
   : assets.every(isComputerAsset) ? "电脑设备台账"
   : assets.every((asset) => !isComputerAsset(asset)) ? "自定义设备台账" : "资产台账";
 
-export const assetsToCsv = (assets: Asset[], fieldKeys: AssetExportFieldKey[] = DEFAULT_ASSET_EXPORT_FIELD_KEYS, settings?: InventorySettings) => {
+export const assetsToCsv = (assets: Asset[], fieldKeys: AssetExportFieldKey[] = DEFAULT_ASSET_EXPORT_FIELD_KEYS) => {
   const fields = selectedAssetExportFields(fieldKeys);
   const selectedFields = fields.length ? fields : ASSET_EXPORT_FIELDS.filter((field) => field.defaultChecked);
   const headers = selectedFields.map((field) => field.label);
-  const rows = assets.map((asset) => selectedFields.map((field) => field.value(asset, settings)));
+  const rows = assets.map((asset) => selectedFields.map((field) => field.value(asset)));
   return [headers, ...rows].map((row) => row.map(csvCell).join(",")).join("\n");
 };
 
@@ -224,7 +223,6 @@ export const ASSET_EXPORT_STATUS_COLORS: Record<string, string> = {
 export const exportAssetWorkbook = async (
   assets: Asset[],
   fieldKeys: AssetExportFieldKey[],
-  settings?: InventorySettings
 ) => {
   const { default: ExcelJS } = await import("exceljs");
   const fields = selectedAssetExportFields(fieldKeys);
@@ -254,7 +252,7 @@ export const exportAssetWorkbook = async (
   });
 
   assets.forEach((asset) => {
-    const row = worksheet.addRow(fields.map((field) => field.value(asset, settings)));
+    const row = worksheet.addRow(fields.map((field) => field.value(asset)));
     row.alignment = { vertical: "middle", wrapText: true };
     const fillColor = ASSET_EXPORT_STATUS_COLORS[asset.status]?.replace("#", "");
     const statusIndex = fields.findIndex((field) => field.key === "status");
@@ -373,10 +371,10 @@ export const buildAssetImportInput = (
       },
     } : {}),
     ...(includeBasic && notes ? { notes } : {}),
-    ...(includeFinance ? {
+    ...(includeFinance && financialResidualValueText ? {
       finance: {
         ...getRecord(existingMetadata.finance),
-        financial_residual_mode: financialResidualValueText ? "manual" : financialResidualMode(existing),
+        financial_residual_mode: "manual",
       },
     } : {}),
   };
@@ -456,6 +454,9 @@ export const buildImportPreviewRows = (
       errors.push(`状态须使用：${STATUS_OPTIONS.map(({ label, value }) => `${label} (${value})`).join("、")}`);
     }
     if (sections.includes("finance")) {
+      if (pickRowValue(row, ["账面净值（估算）"])) {
+        errors.push("旧表含估算净值，请删除该列，或核实金额后将列名改为「登记净值」");
+      }
       for (const field of ["purchasePrice", "secondHandMarketValue", "financialResidualValue"] as const) {
         const value = input[field];
         if (importFieldValue(row, field) && (value === undefined || !Number.isFinite(value) || value < 0 || value > 9999999999.99)) {

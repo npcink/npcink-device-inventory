@@ -54,8 +54,7 @@ export const MANUAL_RECORD_OPTIONS = [
 
 export const ASSET_SCOPE_OPTIONS = [
   { label: "电脑资产", value: "computer" },
-  { label: "其他资产", value: "other" },
-  { label: "全部资产", value: "all" },
+  { label: "自定义资产", value: "other" },
 ] as const;
 
 export type AssetScope = (typeof ASSET_SCOPE_OPTIONS)[number]["value"];
@@ -73,7 +72,6 @@ export interface SavedAssetFilter {
   id: string;
   name: string;
   assetScope: AssetScope;
-  assetType?: AssetType;
   status?: string;
   search?: string;
   category?: string;
@@ -91,7 +89,7 @@ export const ASSET_IMPORT_FIELDS = [
   { label: "设备类型 / 分类", value: "category" },
   { label: "购置价格", value: "purchasePrice" },
   { label: "二手市场价", value: "secondHandMarketValue" },
-  { label: "账面净值（估算）", value: "financialResidualValue" },
+  { label: "登记净值", value: "financialResidualValue" },
   { label: "购置日期", value: "purchaseDate" },
   { label: "CPU", value: "cpu" },
   { label: "内存", value: "memory" },

@@ -212,7 +212,7 @@ export const BackupRestoreModal = ({ open, onClose, onImported }: BackupRestoreM
       open={open}
       onCancel={onClose}
       width={860}
-      destroyOnClose
+      destroyOnHidden
       footer={[
         <Button key="cancel" onClick={onClose}>
           取消

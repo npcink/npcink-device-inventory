@@ -87,15 +87,16 @@ try {
 	npcink_integration_assert(rest_do_request(new WP_REST_Request('GET', '/npcink-device-inventory/v1/analysis/collection-trends'))->get_status() === 200, 'Collection trends must remain available.');
 	$legacy_options = Npcink_Device_Inventory_V3_Tables::options();
 	$legacy_options['count_available_assets_only'] = true;
+	$legacy_options['depreciation_period_months'] = 30;
 	$legacy_options['unrelated_extension'] = 'preserved';
 	update_option(Npcink_Device_Inventory_V3_Tables::OPTION, $legacy_options);
 	$settings_request = new WP_REST_Request('PATCH', '/npcink-device-inventory/v1/settings');
 	$settings_request->set_header('content-type', 'application/json');
-	$settings_request->set_body(wp_json_encode(array('countAvailableAssetsOnly' => false, 'depreciationPeriodMonths' => 48)));
+	$settings_request->set_body(wp_json_encode(array('countAvailableAssetsOnly' => false, 'depreciationPeriodMonths' => 48, 'observationRetentionDays' => 90)));
 	$settings_response = rest_do_request($settings_request);
 	npcink_integration_assert($settings_response->get_status() === 200 && !array_key_exists('countAvailableAssetsOnly', $settings_response->get_data()['data']), 'Settings must ignore the retired key and omit it from responses.');
 	$saved_options = get_option(Npcink_Device_Inventory_V3_Tables::OPTION);
-	npcink_integration_assert($saved_options['depreciation_period_months'] === 48 && $saved_options['unrelated_extension'] === 'preserved' && $saved_options['count_available_assets_only'] === true, 'Settings update must preserve unrelated stored data and ignore the retired key.');
+	npcink_integration_assert($saved_options['observation_retention_days'] === 90 && $saved_options['depreciation_period_months'] === 30 && !isset($settings_response->get_data()['data']['depreciationPeriodMonths']) && $saved_options['unrelated_extension'] === 'preserved' && $saved_options['count_available_assets_only'] === true, 'Settings update must preserve unrelated stored data and ignore the retired key.');
 	echo "Real removed-route, asset history and legacy settings compatibility passed.\n";
 	$request_page = static function ($params) {
 		$request = new WP_REST_Request('GET', '/npcink-device-inventory/v1/analysis/hardware-observations');
@@ -135,8 +136,6 @@ try {
 	npcink_integration_assert(count($light) === 1 && !isset($light[0]['hardware']) && $light[0]['assetId'] === (int) $second['id'], 'CLI collection scope changed.');
 	$quality = $inventory_cli('quality' . $bounds);
 	$hardware = $inventory_cli('hardware' . $bounds);
-	$plan = $inventory_cli('hardware --planning' . $bounds);
-	npcink_integration_assert(count($plan) === 1 && $plan[0]['assetId'] === (int) $second['id'] && $plan[0]['hardwareSource'] === 'observation' && !isset($plan[0]['hardware']) && !isset($plan[0]['ownerName']), 'Wrong renewal input projection.');
 	$registration = $inventory_cli('identity ' . $second['id'])[0];
 	npcink_integration_assert($registration['registered'] === array() && $registration['observed'] === array(), 'CPU alone must not establish identity.');
 	$values = $inventory_cli('value' . $bounds);

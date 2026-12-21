@@ -424,10 +424,7 @@ npcink_assert($exported_backup['assets'][0]['financialResidualValue'] === 50.0, 
 npcink_assert(count($exported_backup['identities'][0]['identities']) === 1, 'server export must group identities by asset');
 npcink_assert($export_result['meta']['counts']['observations'] === 1, 'server export must report restorable section counts');
 npcink_assert(!array_key_exists('countAvailableAssetsOnly', $exported_backup['settings']), 'exports must omit the unused counting setting');
-npcink_assert($exported_backup['settings']['renewalAgeYears'] === 5, 'server export must include the renewal age threshold');
-npcink_assert($exported_backup['settings']['renewalMinMemoryGb'] === 8, 'server export must include the renewal memory threshold');
-npcink_assert($exported_backup['settings']['renewalMinDiskGb'] === 256, 'server export must include the renewal disk threshold');
-npcink_assert($exported_backup['settings']['renewalMaxResidualRate'] === 20.0, 'server export must include the renewal residual threshold');
+npcink_assert(!array_intersect(array_keys($exported_backup['settings']), array('renewalAgeYears', 'renewalMinMemoryGb', 'renewalMinDiskGb', 'renewalMaxResidualRate', 'defaultResidualRate', 'depreciationPeriodMonths')), 'retired settings must not be exported');
 npcink_assert($wpdb->commands === array('START TRANSACTION WITH CONSISTENT SNAPSHOT', 'COMMIT'), 'all export sections must share one snapshot');
 
 $round_trip = npcink_restore($exported_backup, true);
@@ -465,16 +462,13 @@ $settings_restore = npcink_restore($settings_backup, false);
 npcink_assert($settings_restore instanceof WP_REST_Response, 'renewal settings restore should succeed');
 $restored_options = $npcink_updated_options[Npcink_Device_Inventory_V3_Tables::OPTION];
 npcink_assert(!array_key_exists('count_available_assets_only', $restored_options), 'legacy counting keys must be ignored without rejecting other settings');
-npcink_assert($restored_options['renewal_age_years'] === 7, 'restore must apply the renewal age threshold');
-npcink_assert($restored_options['renewal_min_memory_gb'] === 16, 'restore must apply the renewal memory threshold');
-npcink_assert($restored_options['renewal_min_disk_gb'] === 512, 'restore must apply the renewal disk threshold');
-npcink_assert($restored_options['renewal_max_residual_rate'] === 15.0, 'restore must apply the renewal residual threshold');
+npcink_assert(!array_intersect(array_keys($restored_options), array('renewal_age_years', 'renewal_min_memory_gb', 'renewal_min_disk_gb', 'renewal_max_residual_rate')), 'legacy thresholds must be ignored');
 
 $uninstall_backup = array(
 	'schema' => 'npcink-device-inventory/v3-admin-export',
 	'exportedAt' => '2026-07-06T00:00:00+00:00',
 	'settings' => array(
-		'renewalAgeYears' => 8,
+		'observationRetentionDays' => 90,
 		'deleteDataOnUninstall' => true,
 	),
 );
@@ -490,7 +484,7 @@ npcink_assert($preview_change['applied'] === false, 'preview must not mark the u
 $npcink_updated_options = array();
 $unconfirmed = npcink_data(npcink_restore($uninstall_backup, false));
 $unconfirmed_options = $npcink_updated_options[Npcink_Device_Inventory_V3_Tables::OPTION];
-npcink_assert($unconfirmed_options['renewal_age_years'] === 8, 'unconfirmed import must still apply other settings');
+npcink_assert($unconfirmed_options['observation_retention_days'] === 90, 'unconfirmed import must still apply other settings');
 npcink_assert($unconfirmed_options['delete_data_on_uninstall'] === false, 'unconfirmed import must leave deleteDataOnUninstall unchanged');
 npcink_assert($unconfirmed['data']['summary']['deleteDataOnUninstall']['applied'] === false, 'unconfirmed import must report that the uninstall switch was not applied');
 

@@ -38,8 +38,8 @@ Important fields:
   backup consumers use `secondHandMarketValue`. Direct asset writes reject the
   old `residualValue` alias; backup restore ignores it when the canonical field
   is present, as in exports produced by 3.2.3.
-- `financial_residual_value`: accounting residual value used for depreciation,
-  residual-rate thresholds, and financial summaries.
+- `financial_residual_value`: recorded carrying amount or legacy automatic value.
+  See the mode and zero handling below; do not infer a current valuation.
 - `metadata_json`: JSON-encoded asset-type-specific fields that do not justify
   new columns. Stored as `LONGTEXT` for broad MySQL/MariaDB compatibility.
 
@@ -105,6 +105,15 @@ records. Use:
 - `payload_json`: JSON-encoded structured event-specific detail, stored as
   `LONGTEXT` for broad MySQL/MariaDB compatibility.
 
+### `npcink_identity_reviews` (development version)
+
+Separate from the four inventory tables. Redacted conflict evidence is queryable
+for seven days. Eligible uploads can also be staged encrypted for up to 24 hours
+for administrator confirmation. Expiry blocks use even if cleanup is delayed.
+Plugin JSON backups exclude this table; database backups may contain it.
+See [ADR-020](decisions/ADR-020-identity-reviews.md) and
+[ADR-021](decisions/ADR-021-reviewed-observation.md).
+
 ## Extension Rule
 
 Do not add a new asset category by creating another asset table or extending
@@ -113,48 +122,15 @@ where needed.
 
 Old data should be converted into this model before import.
 
-## Estimated carrying amount calculation
+## Recorded carrying amounts
 
-The admin UI labels the current calculated value as `账面净值（估算）` and
-provides a straight-line depreciation suggestion:
-
-`terminal residual = purchase price × residual rate`
-
-`monthly depreciation = (purchase price − terminal residual) ÷ depreciation months`
-
-`estimated carrying amount = max(terminal residual, purchase price − monthly depreciation × elapsed full months)`
-
-The calculation requires the explicit purchase date; an asset's creation date
-is never used as a substitute. `metadata.finance.financial_residual_mode` controls
-which value is effective:
-
-- `auto`: use the live estimated carrying amount in detail views, analysis, and exports.
-- `manual`: use `financial_residual_value` as an explicit carrying-amount override.
-
-For display and analysis, a manual zero, a calculated zero and a retired asset's
-zero are known values. An automatic value without enough calculation inputs or
-a positive saved amount is unknown (`null` in the frontend resolver). Unknown
-values appear as undetermined in details and blank in tabular exports; they are
-excluded from carrying-amount and depreciation totals. If no values can be
-resolved, the corresponding total is also undetermined. These frontend rules do
-not change the numeric REST, storage or backup field, or rewrite saved amounts.
-
-The internal `financial_residual_value` name remains for database, REST, and
-backup compatibility. It must not cause the current carrying amount to be
-presented as the terminal residual value in user-facing copy.
-
-Assets without a mode default to `manual` when they already contain a positive
-financial residual value, preserving historical entries; otherwise they default
-to `auto`.
-
-Admin forms keep the manual amount separate from the live estimate. All three
-editors use the same serializer: automatic mode computes from the final submitted
-purchase price and date, rather than copying estimates into the form as inputs
-change. If the price or date is cleared or changed so an estimate cannot be
-computed, the numeric saved amount is zero and the frontend resolver treats it as
-unknown. An existing positive automatic amount is retained when its calculation
-inputs and mode have not changed and no new estimate is available. Manual zero
-remains an explicit known amount.
+The ledger no longer calculates depreciation or recommends replacements.
+Keep `financial_residual_value` in the database, REST and JSON backups. Manual
+amounts (including zero), legacy positive entries without a mode and retired
+zero are displayed. Old automatic estimates are preserved but not reported as
+recorded amounts. Unknown amounts stay blank in tabular exports. Changing a
+purchase date or price never recalculates the stored amount. Legacy depreciation
+and renewal thresholds are ignored, not erased from existing site options.
 
 Fields absent from a form submission preserve their purchase metadata; present
 empty fields intentionally clear it. Form editors take the canonical asset name

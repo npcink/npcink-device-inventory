@@ -21,7 +21,7 @@ wp npcink inventory overview --user=admin
 | `identity 42 --history` / `identity 42 --compare=201` / `identity --simulate` | 跨版本身份历史、两资产脱敏信号比较、只读候选模拟；见[身份核对边界](identity-cross-version-reconciliation.md)，不写台账。 |
 | `identity --reviews --since=1h` / `identity --review=REV-123456ABCDEF` | 实际上传冲突列表和单次详情，非模拟。`--since` 按最近尝试时间，接受正整数加 m/h/d，最长 7d。按创建顺序倒序，每页最多 25 条，保留原筛选追加 `--before=<pagination.nextBefore>` 至 null。不要传资产 ID、`--after`、`--through` 或其他身份模式。 |
 | `identity [42]` | `registered` 只含已认领 v2 类型和主标记；`observed` 用上传身份服务从最新关联观测重算，按条标记 `self`、`other` 或 `unclaimed`。可用 `ownerAssetId` 核对其他归属，含可能已归档的持有者。不返回原值或摘要。空证据不是无冲突，辅助身份被他机持有不等于上传必然失败，不能自动合并。 |
-| `value [42]` | 全部非归档资产的采购价、二手市场价、登记净值、配置模式及购置日期。日期仅接受年-月-日及可选时分秒形式，其他文本返回 null。`calculationInputs` 给出折旧月数、残值率（百分数），不触发旧令牌迁移。`configuredResidualMode=null` 表示未明确配置；手工零有效。`recordedFinancialResidualValue` 不是当前估算值，不能直接汇总为账面净值。 |
+| `value [42]` | 全部非归档资产的采购价、二手市场价、登记净值、配置模式及购置日期。日期仅接受年-月-日及可选时分秒形式，其他文本返回 null。`configuredResidualMode=null` 表示未明确配置；手工零有效。`recordedFinancialResidualValue` 不是当前估算值，不能直接汇总为账面净值。 |
 
 [身份复核](decisions/ADR-020-identity-reviews.md)：`candidateAssetIds` 是数据库 ID。用 `asset ID` 核对当前资产编号，按需看 `identity ID --history`。`insufficient_evidence` 表示不足以认领，`multiple_candidates` / `multiple_owners` 为多候选或多归属，`registered_uuid_conflict` / `snapshot_conflict` 为登记或快照冲突，`missing_snapshot` / `unconfirmed_uuid` / `unverified_owner` 为缺少可信佐证，`claim_race` 为并发认领冲突。比较为空时证据未知。查不到编号不等于未上传；检查站点、版本、时间和留证容量。
 
@@ -40,7 +40,11 @@ wp npcink inventory overview --user=admin
 - 复核列表单独按上表分页。资产列表除 `value` 含自定义资产外，只查非归档电脑，含闲置、维护、报废。默认 25 条，`--limit=1..25`。`nextAfterAssetId` 不为空时原命令追加 `--after=<nextAfterAssetId> --through=<throughAssetId>`。每次替换 after，固定 through，直至 null；ID 参数和分页不能混用。不是事务快照，跨页期间状态可能变化，读失败时不要报告完整结果。单台用 `assetId`，不用可变的资产编号。
 - 只有 `manage_options` 可调用。成功输出版本化 JSON，含 `siteId`、`timezone`、`generatedAt`；失败非零退出。没有通用 SQL、写接口或模型调用。输出不含原始快照、姓名字段、IP 字段、主板序列号字段、凭据；编号、部门及型号仍是内部信息，不向外部服务提交。WP-CLI 不是受限远程令牌，不能因此开放任意 Shell。命令不改业务数据，不保证 WordPress 启动钩子、定时任务和对象缓存零写入。
 
-## 当前入口与第三阶段验证
+## 当前入口
+
+后台仅保留资产台账、变更记录和设置。台账“更多”导入或导出，详情核对最近两次采集；设置中备份恢复。用 `quality` 查缺项，`collection` 查采集时间，`hardware` 按实际需求分析配置，`changes` 查跨设备变化，`identity --simulate` 核对历史候选。旧页面按 IP 或网卡地址分组的风险提示已取消，不把普通网卡地址视作唯一设备证据。按需经授权另查 `value`，按资产 ID 对齐，不从历史自动值推算当前净值。旧的更新脚本、`--planning`、`calculationInputs` 和固定更新阈值已删除。
+
+## 历史：第三阶段验证（旧入口已移除）
 
 专项入口只保留资料缺项、硬件盘点、价值概览。以下描述取代下文较早阶段对更新候选和硬件变化的保留判断。
 

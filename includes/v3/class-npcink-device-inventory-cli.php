@@ -66,13 +66,10 @@ class Npcink_Device_Inventory_Cli
 	 * [--limit=<count>]
 	 * [--after=<id>]
 	 * [--through=<id>]
-	 * [--planning]
 	 */
 	public static function hardware($args, $options)
 	{
-		$view = !empty($options['planning']) ? 'planning' : 'hardware';
-		unset($options['planning']);
-		self::run($view, $options, $args[0] ?? null);
+		self::run('hardware', $options, $args[0] ?? null);
 	}
 
 	/**
@@ -255,8 +252,6 @@ class Npcink_Device_Inventory_Cli
 						: (count($candidates) === 1 && $service->corroborated($candidates[0]['comparison']) ? 'corroborated' : 'review');
 				}
 			}
-		} elseif ($view === 'planning') {
-			$items = array_map(array($facts, 'planning'), $page['items']);
 		} elseif ($view === 'value') {
 			$items = array_map(array($facts, 'value'), $page['items']);
 		} else {
@@ -268,23 +263,8 @@ class Npcink_Device_Inventory_Cli
 			throw new InvalidArgumentException('No matching non-archived asset in this scope.');
 		}
 		$data = array('view' => $view, 'scope' => 'nonArchivedComputers', 'items' => $items, 'pagination' => $page['pagination']);
-		if ($view === 'value' || $view === 'planning') {
-			$options = Npcink_Device_Inventory_V3_Tables::read_options();
-			if ($view === 'value') {
-				$data['scope'] = 'nonArchivedAssets';
-			}
-			$data['calculationInputs'] = array(
-				'depreciationPeriodMonths' => intval($options['depreciation_period_months']),
-				'defaultResidualRate' => floatval($options['default_residual_rate']),
-			);
-		}
-		if ($view === 'planning') {
-			$data['calculationInputs'] += array(
-				'renewalAgeYears' => intval($options['renewal_age_years']),
-				'renewalMinMemoryGb' => intval($options['renewal_min_memory_gb']),
-				'renewalMinDiskGb' => intval($options['renewal_min_disk_gb']),
-				'renewalMaxResidualRate' => floatval($options['renewal_max_residual_rate']),
-			);
+		if ($view === 'value') {
+			$data['scope'] = 'nonArchivedAssets';
 		}
 		return $data;
 	}

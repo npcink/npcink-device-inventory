@@ -15,19 +15,11 @@ try {
       builder.onLoad({ filter: /.*/, namespace: "fixture" }, () => ({ contents: "export const getComparisonObservations = (...args) => globalThis.npcinkComparisonPage(...args);" }));
     } }],
   });
-  const { fetchComparisonObservations, fetchAssetComparison } = await import(pathToFileURL(output).href);
+  const { fetchAssetComparison } = await import(pathToFileURL(output).href);
   const controller = new AbortController();
-  const calls = [];
   const sample = (assetId) => ({ assetId, changes: [], observations: [], compared: [] });
-  const pages = [
-    { data: [sample(10), sample(25)], pagination: { nextAfterAssetId: 25, throughAssetId: 100 } },
-    { data: [sample(90)], pagination: { nextAfterAssetId: null, throughAssetId: 100 } },
-  ];
-  globalThis.npcinkComparisonPage = async (...args) => { calls.push(args); return pages.shift(); };
-  assert.deepEqual(await fetchComparisonObservations(controller.signal), [sample(10), sample(25), sample(90)]);
-  assert.deepEqual(calls, [[0, 0, controller.signal], [25, 100, controller.signal]]);
   globalThis.npcinkComparisonPage = async () => ({ data: [{ hardware: {} }], pagination: { nextAfterAssetId: null, throughAssetId: 1 } });
-  await assert.rejects(fetchComparisonObservations(), /硬件变化响应无效/);
+  await assert.rejects(fetchAssetComparison(1), /硬件变化响应无效/);
   globalThis.npcinkComparisonPage = async (after, upper) => {
     assert.deepEqual([after, upper], [0, 1]);
     return { data: [sample(1)], pagination: { nextAfterAssetId: null, throughAssetId: 1 } };
@@ -36,20 +28,9 @@ try {
   for (const data of [[sample(2)], [], [sample(1), sample(1)]]) {
     globalThis.npcinkComparisonPage = async () => ({ data, pagination: { nextAfterAssetId: null, throughAssetId: 1 } });
     await assert.rejects(fetchAssetComparison(1), /硬件变化响应无效/);
-    if (data.length) await assert.rejects(fetchComparisonObservations(), /硬件变化响应无效/);
-  }
-  for (const next of [0, -1, 101, 1.5, NaN]) {
-    globalThis.npcinkComparisonPage = async () => ({ data: [], pagination: { nextAfterAssetId: next, throughAssetId: 100 } });
-    await assert.rejects(fetchComparisonObservations(), /分页游标无效/);
-  }
-  for (const upper of [101, 99, NaN, -1]) {
-    globalThis.npcinkComparisonPage = async (after) => ({ data: after ? [] : [sample(25)], pagination: {
-      nextAfterAssetId: after ? null : 25, throughAssetId: after ? upper : 100,
-    } });
-    await assert.rejects(fetchComparisonObservations(), /分页游标无效/);
   }
   globalThis.npcinkComparisonPage = async () => { throw new DOMException("Cancelled", "AbortError"); };
-  await assert.rejects(fetchComparisonObservations(controller.signal), { name: "AbortError" });
+  await assert.rejects(fetchAssetComparison(1, controller.signal), { name: "AbortError" });
   await build({
     entryPoints: ["src/pages/shared/assets.tsx"], outfile: output, bundle: true, platform: "node", format: "esm",
     define: { window: "{}" },
@@ -107,7 +88,7 @@ try {
     await assert.rejects(fetchAllAssets({ includeHardware: true }), /分页响应无效/);
   }
   console.log("Asset pagination: projection, cancellation signal, page sizes and hard limits passed.");
-  console.log("Analysis cursor pagination, empty pages, invalid cursors and cancellation passed.");
+  console.log("Asset comparison, ledger pagination, invalid responses and cancellation passed.");
 } finally {
   delete globalThis.npcinkComparisonPage;
   delete globalThis.npcinkAssetPage;

@@ -53,9 +53,8 @@ export const TokenModal = ({ open, onClose }: TokenModalProps) => {
   useEffect(() => {
     if (!open) {
       setCreatedToken(null);
-      form.resetFields();
     }
-  }, [form, open]);
+  }, [open]);
 
   const tokens = settingsReady ? settingsQuery.data?.clientTokens || [] : [];
   const uploadEndpoint = buildClientUploadEndpoint(settingsQuery.data?.clientUploadBaseUrl || RestUrl);
@@ -135,7 +134,7 @@ export const TokenModal = ({ open, onClose }: TokenModalProps) => {
       keyboard={!createMutation.isLoading}
       footer={null}
       width={900}
-      destroyOnClose
+      destroyOnHidden
     >
       {settingsQuery.isError ? <Alert
         type="error"
@@ -164,6 +163,7 @@ export const TokenModal = ({ open, onClose }: TokenModalProps) => {
         }
       />
       <Form
+        clearOnDestroy
         form={form}
         disabled={!settingsReady || createMutation.isLoading}
         className="npcink-v3-token-form"

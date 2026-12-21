@@ -162,9 +162,8 @@ class Npcink_Device_Inventory_Observation_Ingest_Service
 			return $previous;
 		}
 		if ($previous) {
-			if (intval($previous['asset_id']) !== intval($asset['id']) || !hash_equals((string) $previous['payload_hash'], $observation_input['payload_hash'])) {
-				$this->rollback_transaction();
-				return Npcink_Device_Inventory_V3_Response::error('observation_id_conflict', 'Observation ID already belongs to different submitted facts.', 409);
+			if (!$this->same_upload($asset, $previous, $observation_input)) {
+				return $this->rollback_error('observation_id_conflict', 'Observation ID already belongs to different submitted facts.', 409);
 			}
 			if (!$this->commit_transaction()) {
 				return $this->rollback_error('transaction_commit_failed', 'Failed to commit observation transaction.');
@@ -197,13 +196,15 @@ class Npcink_Device_Inventory_Observation_Ingest_Service
 		$observation = $this->observations->create(intval($asset['id']), $observation_input);
 		if (!$observation) {
 			// Roll back first: a failed pointer update must never find its own uncommitted row as a receipt.
-			$this->rollback_transaction();
+			if (!$this->rollback_transaction()) {
+				return Npcink_Device_Inventory_V3_Response::error('transaction_rollback_failed', 'Could not roll back observation transaction.', 500);
+			}
 			$competing = $this->observations->find_by_upload_id($observation_input['observation_uuid']);
 			if (is_wp_error($competing)) {
 				return $competing;
 			}
 			if ($competing) {
-				if (intval($competing['asset_id']) === intval($asset['id']) && hash_equals((string) $competing['payload_hash'], $observation_input['payload_hash'])) {
+				if ($this->same_upload($asset, $competing, $observation_input)) {
 					return $this->receipt($asset, $competing, 'duplicate');
 				}
 				return Npcink_Device_Inventory_V3_Response::error('observation_id_conflict', 'Observation ID is already in use.', 409);
@@ -555,6 +556,11 @@ class Npcink_Device_Inventory_Observation_Ingest_Service
 			}
 		}
 		return $value;
+	}
+
+	private function same_upload($asset, $stored, $input)
+	{
+		return intval($stored['asset_id']) === intval($asset['id']) && hash_equals((string) $stored['payload_hash'], $input['payload_hash']);
 	}
 
 	private function receipt($asset, $observation, $mode)

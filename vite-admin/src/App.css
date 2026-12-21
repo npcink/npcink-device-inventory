@@ -60,245 +60,6 @@
   }
 }
 
-.npcink-v3-analysis-workspace {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
-}
-
-.npcink-v3-simple-kpis {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.npcink-v3-simple-kpis > div {
-  display: grid;
-  gap: 6px;
-  padding: 16px;
-  background: #ffffff;
-  border: 1px solid #d9dee7;
-  border-radius: 10px;
-}
-
-.npcink-v3-simple-kpis span {
-  color: #667085;
-  font-size: 13px;
-}
-
-.npcink-v3-simple-kpis strong {
-  color: #111827;
-  font-size: 28px;
-  line-height: 1.2;
-}
-
-.npcink-v3-analysis-issues {
-  min-width: 0;
-  padding: 16px;
-  background: #ffffff;
-  border: 1px solid #d9dee7;
-  border-radius: 10px;
-}
-
-.npcink-v3-analysis-issues-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 14px;
-}
-
-.npcink-v3-analysis-issues-head h4.ant-typography {
-  margin: 0 0 2px;
-}
-
-.npcink-v3-analysis-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.npcink-v3-analysis-actions select {
-  min-width: 136px;
-  min-height: 36px;
-  border-color: #d9dee7;
-  border-radius: 8px;
-}
-
-.npcink-v3-analysis-workspace .npcink-v3-section-header {
-  margin-bottom: 0;
-  gap: 12px;
-}
-
-.npcink-v3-analysis-workspace .npcink-v3-simple-kpis {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 188px), 1fr));
-}
-
-.npcink-v3-analysis-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-  width: 100%;
-  min-width: 0;
-}
-
-.npcink-v3-analysis-panel {
-  min-width: 0;
-  padding: 18px;
-  background: #fff;
-  border: 1px solid #d9dee7;
-  border-radius: 10px;
-}
-
-.npcink-v3-analysis-panel.is-wide {
-  grid-column: 1 / -1;
-}
-
-.npcink-v3-analysis-panel h4.ant-typography {
-  margin: 0 0 12px;
-}
-
-.npcink-v3-analysis-panel-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.npcink-v3-analysis-panel-head h4.ant-typography {
-  margin-bottom: 2px;
-}
-
-.npcink-v3-analysis-panel-head > strong {
-  color: #1d4ed8;
-  font-size: 22px;
-}
-
-.npcink-v3-analysis-distribution {
-  display: grid;
-  gap: 13px;
-  margin-top: 12px;
-}
-
-.npcink-v3-analysis-distribution-row > div:first-child {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 5px;
-  font-size: 13px;
-}
-
-.npcink-v3-analysis-distribution-row strong {
-  color: #475467;
-  font-weight: 600;
-}
-
-.npcink-v3-analysis-distribution-row.is-clickable {
-  margin: -5px;
-  padding: 5px;
-  border-radius: 7px;
-  cursor: pointer;
-}
-
-.npcink-v3-analysis-distribution-row.is-clickable:hover,
-.npcink-v3-analysis-distribution-row.is-clickable:focus-visible {
-  background: #f6f8fc;
-  outline: none;
-}
-
-.npcink-v3-analysis-meter {
-  height: 7px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: #edf0f5;
-}
-
-.npcink-v3-analysis-meter i {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: #5570dd;
-}
-
-.npcink-v3-value-kpis {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 20px;
-}
-
-.npcink-v3-value-kpis > div {
-  display: grid;
-  gap: 4px;
-}
-
-.npcink-v3-value-kpis span,
-.npcink-v3-value-kpis small {
-  color: #667085;
-}
-
-.npcink-v3-value-kpis strong {
-  color: #111827;
-  font-size: 24px;
-}
-
-.npcink-v3-settings-grid-four {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  margin-top: 16px;
-}
-
-.npcink-v3-hardware-query-controls {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-  margin-top: 18px;
-}
-
-.npcink-v3-hardware-query-controls > div {
-  display: grid;
-  align-content: start;
-  gap: 7px;
-  min-width: 0;
-}
-
-.npcink-v3-hardware-query-controls .ant-select,
-.npcink-v3-hardware-query-controls .ant-input-number,
-.npcink-v3-hardware-query-controls .ant-input-affix-wrapper {
-  width: 100%;
-}
-
-.npcink-v3-query-label {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.npcink-v3-query-label .anticon {
-  color: #98a2b3;
-}
-
-.npcink-v3-hardware-query-controls .ant-radio-group {
-  justify-self: start;
-}
-
-.npcink-v3-hardware-inventory-search {
-  width: 260px;
-}
-
-.npcink-v3-hardware-inventory-tabs {
-  display: flex;
-  flex-wrap: wrap;
-}
-
-.npcink-v3-inventory-model-link {
-  height: auto;
-  max-width: 100%;
-  padding: 0;
-  text-align: left;
-  white-space: normal;
-}
-
 .npcink-v3-detail-navigation {
   display: flex;
   align-items: center;
@@ -542,9 +303,7 @@
   gap: 7px;
   width: 200px;
   max-width: 200px;
-  height: 268px;
-  max-height: 268px;
-  min-height: 0;
+  min-height: 268px;
   padding: 13px 14px;
   overflow: hidden;
   color: #1f2328;
@@ -653,6 +412,7 @@
 }
 
 .npcink-v3-asset-card-body h3 {
+  overflow-wrap: anywhere;
   min-height: 24px;
   margin: 0 0 7px;
   color: #20232a;
@@ -2215,32 +1975,6 @@
   }
 }
 
-.npcink-v3-finance-summary {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px 18px;
-  margin-top: 0;
-  padding: 10px 12px;
-  background: #f8fafc;
-  border: 1px solid #edf0f5;
-  border-radius: 8px;
-  color: #1f2328;
-  font-size: 13px;
-  font-weight: 500;
-}
-
-.npcink-v3-finance-summary-inline {
-  align-self: end;
-  align-items: center;
-  min-height: 36px;
-  margin-bottom: 10px;
-  padding: 6px 12px;
-}
-
-.npcink-v3-asset-form .npcink-v3-finance-summary-inline {
-  margin-bottom: 18px;
-}
-
 .npcink-v3-settings-actions {
   display: flex;
   align-items: center;
@@ -2366,10 +2100,6 @@
 
 @media (max-width: 1280px) {
 
-  .npcink-v3-simple-kpis {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .npcink-v3-card-grid {
     grid-template-columns: repeat(auto-fill, 200px);
   }
@@ -2385,34 +2115,6 @@
   }
 
   .npcink-v3-section-header {
-    flex-direction: column;
-  }
-
-  .npcink-v3-simple-kpis {
-    grid-template-columns: 1fr;
-  }
-
-  .npcink-v3-analysis-issues-head {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .npcink-v3-analysis-grid,
-  .npcink-v3-value-kpis,
-  .npcink-v3-settings-grid-four {
-    grid-template-columns: 1fr;
-  }
-
-  .npcink-v3-hardware-query-controls {
-    grid-template-columns: 1fr;
-  }
-
-  .npcink-v3-hardware-inventory-search {
-    width: 100%;
-  }
-
-  .npcink-v3-analysis-panel-head {
-    align-items: stretch;
     flex-direction: column;
   }
 
@@ -2463,7 +2165,6 @@
   .npcink-v3-settings-grid,
 .npcink-v3-asset-form-grid,
 .npcink-v3-custom-settings-grid,
-.npcink-v3-finance-summary,
 .npcink-v3-export-fields {
     grid-template-columns: 1fr;
   }

@@ -47,12 +47,6 @@ class Npcink_Device_Inventory_V3_Tables
 			'client_upload_base_url' => '',
 			'observation_retention_days' => 0,
 			'asset_number_prefix' => 'A',
-			'depreciation_period_months' => 36,
-			'default_residual_rate' => 5,
-			'renewal_age_years' => 5,
-			'renewal_min_memory_gb' => 8,
-			'renewal_min_disk_gb' => 256,
-			'renewal_max_residual_rate' => 20,
 			'departments' => array(self::DEFAULT_DEPARTMENT),
 			'delete_data_on_uninstall' => false,
 		);
