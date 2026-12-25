@@ -6,9 +6,10 @@ import type { InventorySettings } from "@/type/v3";
 import { RestUrl } from "@/utils/index";
 import { PlusOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Form, Input, InputNumber, Modal, Select, Switch, Typography, message } from "antd";
+import { Alert, Button, Form, Input, InputNumber, Modal, Select, Space, Switch, Typography, message } from "antd";
 import { useEffect, useState } from "react";
 import { TokenModal } from "@/pages/settings/TokenModal";
+import { AssistantTokenModal } from "@/pages/settings/AssistantTokenModal";
 import {
   departmentSelectOptions,
   departmentTagRender,
@@ -22,6 +23,7 @@ export const SettingsWorkspace = () => {
   const selectedDepartments = Form.useWatch("departments", form);
   const [backupImportModalOpen, setBackupImportModalOpen] = useState(false);
   const [tokenModalOpen, setTokenModalOpen] = useState(false);
+  const [assistantTokenModalOpen, setAssistantTokenModalOpen] = useState(false);
   const [newDepartment, setNewDepartment] = useState("");
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const queryClient = useQueryClient();
@@ -103,7 +105,7 @@ export const SettingsWorkspace = () => {
           <div className="npcink-v3-settings-section">
             <div className="npcink-v3-settings-section-head">
               <Title level={4}>客户端接入</Title>
-              <Button disabled={settingsQuery.isError || settingsQuery.isLoading} onClick={() => setTokenModalOpen(true)}>管理客户端令牌</Button>
+              <Space><Button disabled={settingsQuery.isError || settingsQuery.isLoading} onClick={() => setTokenModalOpen(true)}>管理客户端令牌</Button><Button disabled={settingsQuery.isError || settingsQuery.isLoading} onClick={() => setAssistantTokenModalOpen(true)}>管理 AI 只读令牌</Button></Space>
             </div>
             <div className="npcink-v3-settings-grid">
               <Form.Item
@@ -210,6 +212,7 @@ export const SettingsWorkspace = () => {
         }}
       />
       <TokenModal open={tokenModalOpen} onClose={() => setTokenModalOpen(false)} />
+      <AssistantTokenModal open={assistantTokenModalOpen} onClose={() => setAssistantTokenModalOpen(false)} />
     </div>
   );
 };

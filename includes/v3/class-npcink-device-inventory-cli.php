@@ -144,7 +144,7 @@ class Npcink_Device_Inventory_Cli
 		WP_CLI::line($json);
 	}
 
-	private static function read($view, $options, $id, $now)
+	public static function read($view, $options, $id, $now)
 	{
 		$assets = new Npcink_Device_Inventory_Asset_Repository();
 		$observations = new Npcink_Device_Inventory_Observation_Repository();

@@ -174,6 +174,9 @@ export interface EventListParams {
   eventType?: string;
 }
 
+export interface AssistantToken { id: string; name: string; enabled: boolean; createdAt: string; }
+export interface CreatedAssistantToken extends AssistantToken { token: string; }
+
 export interface ClientToken {
   id: string;
   name: string;

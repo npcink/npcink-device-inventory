@@ -19,3 +19,7 @@
 ## 暂不做与回退
 
 不开放通用 REST、GraphQL、远程写操作、自动合并、第二套设备判断、Cloud 专用复制。若远程 API 证明无实际调用，停止维护本地 CLI并保留服务器 WP-CLI；若出现泄露或越权，立即停用/撤销 AI 令牌并关闭 Assistant API。实现前后均跑权限、契约、CLI、失败和回滚夹具。
+
+## 第一阶段实现记录
+
+已在 `adebcdd` 后继续实现最小只读远程接口和本地 Node CLI：`bin/npcink-inventory.mjs` 默认 JSON、HTTPS、Bearer 只读令牌，失败写 stderr 并非零退出；插件新增 `/assistant/{view}`、令牌创建/列表/撤销接口；令牌由设置页管理。当前 CLI 首轮使用环境变量注入 URL/令牌以便隔离验证，尚未声称已完成系统钥匙串适配；后续优先用本机密钥存储替换令牌环境变量。
