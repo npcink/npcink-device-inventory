@@ -4,7 +4,7 @@ Tags: inventory, assets, device management, rest api, admin
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 3.2.6
+Stable tag: 3.2.7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -77,6 +77,10 @@ Npcink Device Inventory stores device asset data in the local WordPress database
 The plugin does not transmit this data to Npcink or any third-party server during normal plugin operation. Site administrators are responsible for informing users and employees about their own device inventory policies.
 
 == Changelog ==
+
+= 3.2.7 =
+* Keep card columns stable during selection and place batch actions beside the tabs. Keep search in place when expanding filters.
+* Simplify card headings, change history and settings controls. Load one admin stylesheet.
 
 = 3.2.6 =
 * Group ledger filters and actions, improve responsive device details and editing, and keep archived assets recoverable.
@@ -209,6 +213,9 @@ The plugin does not transmit this data to Npcink or any third-party server durin
 * Moved desktop uploads to signed v3 device observations.
 
 == Upgrade Notice ==
+
+= 3.2.7 =
+Admin layout update. No database or Agent changes since 3.2.6. When upgrading from older releases, review the signature v2 requirement below.
 
 = 3.2.6 =
 Recommended Device Agent 0.4.9 (minimum compatible 0.4.6) and HTTPS. Pre-v2 request signatures are rejected; existing authorization codes remain valid. Back up the database before upgrading.
