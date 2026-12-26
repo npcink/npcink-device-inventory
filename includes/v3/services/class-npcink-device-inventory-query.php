@@ -6,6 +6,8 @@ if (!defined('ABSPATH')) {
 
 final class Npcink_Device_Inventory_Query
 {
+	public const VIEWS = array('overview', 'collection', 'asset', 'quality', 'changes', 'hardware', 'identity', 'value');
+
 	private static function positive($value)
 	{
 		if (!preg_match('/^[1-9][0-9]*$/D', (string) $value) || (string) intval($value) !== (string) $value) {
@@ -16,7 +18,7 @@ final class Npcink_Device_Inventory_Query
 
 	public static function read($view, $options, $id, $now)
 	{
-		if (!in_array($view, array('overview', 'collection', 'asset', 'quality', 'changes', 'hardware', 'identity', 'value'), true)
+		if (!in_array($view, self::VIEWS, true)
 			|| ($view === 'asset' && $id === null) || ($view === 'overview' && $options)
 			|| ($id !== null && in_array($view, array('overview', 'collection', 'quality'), true))
 			|| ($view !== 'identity' && array_diff(array_keys($options), array('limit', 'after', 'through')))) {
