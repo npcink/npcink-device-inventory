@@ -3,16 +3,15 @@ import { describeChange } from "@/pages/shared/hardwareChanges";
 import {
   createAssetEvent,
   getAsset,
-  getAssetEvents,
   getAssetIdentities,
   getAssetObservations,
 } from "@/services/v3";
-import type { Asset, AssetEvent, AssetEventInput, AssetIdentity, AssetObservation, JsonRecord } from "@/type/v3";
+import type { Asset, AssetEventInput, AssetIdentity, AssetObservation, JsonRecord } from "@/type/v3";
 import { assetHardwareContext, firstText, formatBytes, hardwareMemoryBytes } from "@/utils/hardwareAudit";
-import { PlusOutlined, SearchOutlined } from "@ant-design/icons";
+import { ChangeWorkspace } from "@/pages/events/ChangeWorkspace";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { invalidateAssetViews } from "@/pages/shared/cache";
-import { Alert, Button, Checkbox, Collapse, Empty, Input, Modal, Space, Table, Tabs, Tag, Typography, message } from "antd";
+import { Alert, Button, Checkbox, Collapse, Empty, Modal, Space, Table, Tabs, Tag, Typography, message } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { Fragment, useMemo, useState } from "react";
 import { AssetSettingsPanel } from "@/pages/assets/AssetSettingsPanel";
@@ -26,7 +25,6 @@ import {
   visibleDetailSections,
   renderJsonBlock,
 } from "@/pages/shared/detail";
-import { automaticChangeRows, manualRecordItem, manualRecordOperator } from "@/pages/shared/events";
 import {
   assetPurchaseRecord,
   effectiveFinancialResidualValue,
@@ -77,25 +75,24 @@ const DetailDrawerContent = ({
 }: DetailDrawerProps) => {
   const queryClient = useQueryClient();
   const [manualRecordOpen, setManualRecordOpen] = useState(false);
-  const [manualRecordKeyword, setManualRecordKeyword] = useState("");
-  const [manualRecordSearch, setManualRecordSearch] = useState("");
   const [activeDetailKey, setActiveDetailKey] = useState("processor");
   const [showEmptyDetailFields, setShowEmptyDetailFields] = useState(false);
-  const [autoRecordSearch, setAutoRecordSearch] = useState("");
   const [activeTab, setActiveTab] = useState("overview");
+  const [panel, setPanel] = useState<"debug" | "edit" | null>(null);
   const [debugPanels, setDebugPanels] = useState<string[]>([]);
   const [observationPage, setObservationPage] = useState(1);
   const enabled = Boolean(uuid && open);
   const assetQuery = useQuery(["v3-asset", uuid], () => getAsset(uuid || ""), {
     enabled,
     initialData: initialAsset || undefined,
+    initialDataUpdatedAt: 0,
   });
   const asset = assetQuery.data || null;
   const comparison = useQuery(["v3-analysis-observations", asset?.id], ({ signal }) => fetchAssetComparison(asset!.id, signal), {
     enabled: enabled && isComputerAsset(asset) && asset?.status !== "deleted" && activeTab === "overview",
     retry: false,
   });
-  const debugEnabled = enabled && isComputerAsset(asset) && activeTab === "debug";
+  const debugEnabled = enabled && isComputerAsset(asset) && panel === "debug";
   const identitiesQuery = useQuery(
     ["v3-asset-identities", uuid],
     () => getAssetIdentities(uuid || ""),
@@ -106,14 +103,7 @@ const DetailDrawerContent = ({
     () => getAssetObservations(uuid || "", observationPage, 20),
     { enabled: debugEnabled && debugPanels.includes("observations") }
   );
-  const eventsQuery = useQuery(
-    ["v3-asset-events", uuid],
-    () => getAssetEvents(uuid || "", 1, 30),
-    { enabled }
-  );
-
   const observations = observationsQuery.data?.data || [];
-  const events = eventsQuery.data?.data || [];
   const hardwareContext = assetHardwareContext(asset);
   const summary = hardwareContext.summary;
   const extracted = hardwareContext.extracted;
@@ -147,28 +137,6 @@ const DetailDrawerContent = ({
       return [{ ...row, key: `group-${row.key}`, attribute: row.group, value: "", sequence: 0, groupHeader: true }, entry];
     });
   }, [activeDetailSection]);
-  const autoRecordRows = useMemo(
-    () => automaticChangeRows(events, autoRecordSearch),
-    [autoRecordSearch, events]
-  );
-  const manualRecords = useMemo(() => events.filter((event) => event.eventSource === "manual"), [events]);
-  const filteredManualRecords = useMemo(() => {
-    const keyword = manualRecordSearch.trim().toLowerCase();
-    if (!keyword) {
-      return manualRecords;
-    }
-    return manualRecords.filter((event) => {
-      const text = [
-        manualRecordOperator(event),
-        manualRecordItem(event),
-        fieldText(event.message),
-        formatLedgerDate(event.createdAt),
-      ]
-        .join(" ")
-        .toLowerCase();
-      return text.includes(keyword);
-    });
-  }, [manualRecordSearch, manualRecords]);
   const purchaseRecord = asset ? assetPurchaseRecord(asset) : {};
   const purchaseDate = firstText(purchaseRecord.order_time);
   const purchasePrice = Number(asset?.purchasePrice || 0);
@@ -180,7 +148,6 @@ const DetailDrawerContent = ({
     {
       onSuccess: () => {
         setManualRecordOpen(false);
-        queryClient.invalidateQueries(["v3-asset-events", uuid]);
         queryClient.invalidateQueries(["v3-events"]);
         message.success("手动记录已添加");
       },
@@ -226,35 +193,6 @@ const DetailDrawerContent = ({
     },
   ];
 
-  const eventColumns: ColumnsType<AssetEvent> = [
-    {
-      title: "序号",
-      width: 72,
-      render: (_value, _event, index) => index + 1,
-    },
-    {
-      title: "变更人",
-      width: 140,
-      render: (_, event) => manualRecordOperator(event),
-    },
-    {
-      title: "变更项目",
-      width: 180,
-      render: (_, event) => manualRecordItem(event),
-    },
-    {
-      title: "变更说明",
-      dataIndex: "message",
-      render: fieldText,
-    },
-    {
-      title: "时间",
-      dataIndex: "createdAt",
-      width: 180,
-      render: formatLedgerDate,
-    },
-  ];
-
   return (
     <Modal
       title={isComputerAsset(asset) ? "电脑资产详情" : "自定义资产详情"}
@@ -268,16 +206,11 @@ const DetailDrawerContent = ({
       {assetQuery.isError ? (
         <Alert type="error" showIcon message="资产详情加载失败" action={<Button onClick={() => assetQuery.refetch()}>重试</Button>} />
       ) : null}
-      {assetQuery.isLoading ? (
+      {assetQuery.isError ? null : assetQuery.isLoading ? (
         <Table loading pagination={false} showHeader={false} />
       ) : asset && !isComputerAsset(asset) ? (
         <CustomAssetDetail
           asset={asset}
-          autoRecordRows={autoRecordRows}
-          recordsLoading={eventsQuery.isFetching}
-          recordsError={eventsQuery.isError}
-          recordsTruncated={(eventsQuery.data?.pagination.totalPages || 0) > 1}
-          onRetryRecords={() => eventsQuery.refetch()}
           onUpdated={handleAssetUpdated}
           departmentOptions={departmentOptions}
           onArchive={onArchive}
@@ -325,12 +258,16 @@ const DetailDrawerContent = ({
             </div>
           </div>
           <Tabs
+            tabBarExtraContent={<Space>
+              <Button type="text" onClick={() => setPanel("debug")}>技术信息</Button>
+              {!readOnly && <Button onClick={() => setPanel("edit")}>编辑资产</Button>}
+            </Space>}
             activeKey={activeTab}
             onChange={setActiveTab}
             items={[
             {
               key: "overview",
-              label: "硬件信息",
+              label: "设备概览",
               children: (
                 <Space direction="vertical" size={12} className="npcink-v3-detail-stack">
                   {asset.status !== "deleted" ? (
@@ -385,7 +322,7 @@ const DetailDrawerContent = ({
             },
             {
               key: "identities",
-              label: "详细信息",
+              label: "完整配置",
               children: (
                 <Space direction="vertical" size={12} className="npcink-v3-detail-stack">
                   <Checkbox checked={showEmptyDetailFields} onChange={(event) => setShowEmptyDetailFields(event.target.checked)}>
@@ -437,118 +374,13 @@ const DetailDrawerContent = ({
               ),
             },
             {
-              key: "observations",
-              label: "自动记录",
-              children: (
-                <Space direction="vertical" size={12} className="npcink-v3-detail-stack">
-                  {eventsQuery.isError ? <Alert type="error" showIcon message="变更记录加载失败" action={<Button onClick={() => eventsQuery.refetch()}>重试</Button>} /> : null}
-                  {(eventsQuery.data?.pagination.totalPages || 0) > 1 ? <Text type="secondary">此处展示最近 30 条记录中的自动变更；更多历史请到“变更记录”查看。</Text> : null}
-                  <Text type="secondary">
-                    自动记录字段：姓名、状态、编号、部门、IP、采购价、二手市场价、账面净值
-                  </Text>
-                  <div className="npcink-v3-auto-search">
-                    <Input
-                      allowClear
-                      className="npcink-v3-auto-search-input"
-                      placeholder="搜索变更记录"
-                      value={autoRecordSearch}
-                      onChange={(event) => setAutoRecordSearch(event.target.value)}
-                      onPressEnter={() => setAutoRecordSearch(autoRecordSearch)}
-                    />
-                    <Button
-                      aria-label="搜索变更记录"
-                      className="npcink-v3-auto-search-button"
-                      icon={<SearchOutlined />}
-                      onClick={() => setAutoRecordSearch(autoRecordSearch)}
-                    />
-                  </div>
-                  <Table
-                    rowKey="key"
-                    size="small"
-                    className="npcink-v3-auto-table"
-                    columns={[
-                      {
-                        title: "序号",
-                        width: 72,
-                        render: (_value, _row, index) => index + 1,
-                      },
-                      {
-                        title: "选项",
-                        dataIndex: "option",
-                        width: 160,
-                      },
-                      {
-                        title: "变更前",
-                        dataIndex: "oldValue",
-                      },
-                      {
-                        title: "变更后",
-                        dataIndex: "newValue",
-                      },
-                      {
-                        title: "时间",
-                        dataIndex: "time",
-                        width: 180,
-                        render: formatLedgerDate,
-                      },
-                    ]}
-                    dataSource={eventsQuery.isError ? [] : autoRecordRows}
-                    loading={eventsQuery.isFetching}
-                    pagination={{
-                      defaultPageSize: 10,
-                      responsive: true,
-                      showSizeChanger: true,
-                    }}
-                    locale={{ emptyText: eventsQuery.isError ? null : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无自动变更记录" /> }}
-                  />
-                </Space>
-              ),
+              key: "history",
+              label: "变更历史",
+              children: activeTab === "history" ? <ChangeWorkspace uuid={asset.uuid} onAdd={readOnly || asset.status === "deleted" ? undefined : () => setManualRecordOpen(true)} /> : null,
             },
-            ...(!readOnly ? [{
-              key: "events",
-              label: "手动记录",
-              children: (
-                <Space direction="vertical" size={12} className="npcink-v3-detail-stack">
-                  {eventsQuery.isError ? <Alert type="error" showIcon message="变更记录加载失败" action={<Button onClick={() => eventsQuery.refetch()}>重试</Button>} /> : null}
-                  {(eventsQuery.data?.pagination.totalPages || 0) > 1 ? <Text type="secondary">此处展示最近 30 条记录中的手动记录；更多历史请到“变更记录”查看。</Text> : null}
-                  <div className="npcink-v3-manual-record-toolbar">
-                    <Input
-                      allowClear
-                      className="npcink-v3-manual-record-search"
-                      placeholder="搜索变更记录"
-                      value={manualRecordKeyword}
-                      onChange={(event) => {
-                        const value = event.target.value;
-                        setManualRecordKeyword(value);
-                        if (!value) {
-                          setManualRecordSearch("");
-                        }
-                      }}
-                      onPressEnter={() => setManualRecordSearch(manualRecordKeyword.trim())}
-                    />
-                    <Button icon={<SearchOutlined />} onClick={() => setManualRecordSearch(manualRecordKeyword.trim())}>
-                      搜索
-                    </Button>
-                    <Button type="primary" icon={<PlusOutlined />} onClick={() => setManualRecordOpen(true)}>
-                      添加记录
-                    </Button>
-                  </div>
-                  <Table
-                    rowKey="id"
-                    size="small"
-                    columns={eventColumns}
-                    dataSource={eventsQuery.isError ? [] : filteredManualRecords}
-                    loading={eventsQuery.isFetching}
-                    pagination={false}
-                    locale={{ emptyText: eventsQuery.isError ? null : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无记录" /> }}
-                  />
-                </Space>
-              ),
-            }] : []),
-            {
-              key: "debug",
-              label: "调试",
-              children: (
+            ]}
+          />
+          <Modal title="技术信息" open={panel === "debug"} width={780} footer={null} onCancel={() => setPanel(null)} destroyOnHidden>
                 <Collapse
                   size="small"
                   activeKey={debugPanels}
@@ -650,22 +482,15 @@ const DetailDrawerContent = ({
                     },
                   ]}
                 />
-              ),
-            },
-            ...(!readOnly ? [{
-              key: "settings",
-              label: "设置",
-              children: (
+          </Modal>
+          {!readOnly && <Modal title="编辑资产" open={panel === "edit"} width={760} footer={null} onCancel={() => setPanel(null)} destroyOnHidden>
                 <AssetSettingsPanel
                   asset={asset}
                   departmentOptions={departmentOptions}
-                  onUpdated={handleAssetUpdated}
+                  onUpdated={(updated) => { handleAssetUpdated(updated); setPanel(null); }}
                   onArchive={onArchive}
                 />
-              ),
-            }] : []),
-            ]}
-          />
+          </Modal>}
           {!readOnly ? (
             <ManualRecordModal
               open={manualRecordOpen}

@@ -151,21 +151,6 @@ export const cleanupObservations = async (): Promise<ObservationCleanupResult> =
   return unwrapData(response.data);
 };
 
-export const getAssetEvents = async (
-  uuid: string,
-  page = 1,
-  pageSize = 30
-): Promise<PaginatedResult<AssetEvent>> => {
-  const response = await restInstance.get<PaginatedResult<AssetEvent>>(
-    `/assets/${uuid}/events`,
-    {
-      params: { page, pageSize },
-      showSuccessMessage: false,
-    } as RequestConfig
-  );
-  return response.data;
-};
-
 export const createAssetEvent = async (
   uuid: string,
   input: AssetEventInput
@@ -179,9 +164,9 @@ export const createAssetEvent = async (
 };
 
 export const getEvents = async (
-  params: EventListParams
+  params: EventListParams, uuid?: string
 ): Promise<PaginatedResult<AssetEvent>> => {
-  const response = await restInstance.get<PaginatedResult<AssetEvent>>("/events", {
+  const response = await restInstance.get<PaginatedResult<AssetEvent>>(uuid ? `/assets/${uuid}/events` : "/events", {
     params,
     showSuccessMessage: false,
   } as RequestConfig);

@@ -14,7 +14,7 @@ import { formatLedgerDate } from "@/pages/shared/presentation";
 
 const { Text } = Typography;
 
-export const ChangeWorkspace = () => {
+export const ChangeWorkspace = ({ uuid, onAdd }: { uuid?: string; onAdd?: () => void }) => {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [search, setSearch] = useState("");
@@ -23,31 +23,29 @@ export const ChangeWorkspace = () => {
     () => ({ page, pageSize, search, eventMode: eventMode === "all" ? undefined : eventMode }),
     [eventMode, page, pageSize, search]
   );
-  const eventsQuery = useQuery(["v3-events", queryParams], () => getEvents(queryParams), {
-    keepPreviousData: true,
-  });
+  const eventsQuery = useQuery(["v3-events", uuid ?? "all", queryParams], () => getEvents(queryParams, uuid));
   const events = eventsQuery.data?.data || [];
   const pagination = eventsQuery.data?.pagination;
 
   const columns: ColumnsType<AssetEvent> = [
     {
       title: "序号",
-      width: 96,
+      width: 64,
       render: (_value, _event, index) => {
         const total = pagination?.totalItems || 0;
         return total ? total - ((page - 1) * pageSize + index) : index + 1;
       },
     },
     {
-      title: "姓名",
-      width: 160,
+      title: "操作人",
+      width: 108,
       render: (_, event) => (
         <span>{changeActorName(event)}</span>
       ),
     },
     {
       title: "类型",
-      width: 140,
+      width: 112,
       render: (_, event) => changeTypeLabel(event),
     },
     {
@@ -55,6 +53,7 @@ export const ChangeWorkspace = () => {
       render: (_, event) => <Text className="npcink-v3-change-content">{changeContentText(event)}</Text>,
     },
     {
+      hidden: !!uuid,
       title: "关联资产（当前）",
       width: 260,
       render: (_, event) => {
@@ -82,7 +81,7 @@ export const ChangeWorkspace = () => {
           <Segmented<"all" | "manual" | "auto">
             aria-label="变更来源"
             value={eventMode}
-            options={[{label: "全部", value: "all"}, {label: "后台 / 手动", value: "manual"}, {label: "采集 / 系统", value: "auto"}]}
+            options={[{label: "全部", value: "all"}, {label: "人工操作", value: "manual"}, {label: "采集 / 导入 / 系统", value: "auto"}]}
             onChange={(value) => {
               setPage(1);
               setEventMode(value);
@@ -90,9 +89,10 @@ export const ChangeWorkspace = () => {
           />
         </div>
         <div className="npcink-v3-change-filters">
-          <Input.Search
+          {onAdd && <Button size="large" type="primary" onClick={onAdd}>添加记录</Button>}
+          <Input.Search size="large"
             allowClear
-            placeholder="搜索资产、字段或说明"
+            placeholder={uuid ? "搜索操作人、变更值或说明" : "搜索资产、字段或说明"}
             onSearch={(value) => {
               setPage(1);
               setSearch(value);
@@ -117,7 +117,7 @@ export const ChangeWorkspace = () => {
         columns={columns}
         dataSource={eventsQuery.isError ? [] : events}
         loading={eventsQuery.isLoading || eventsQuery.isFetching}
-        scroll={events.length ? { x: 980 } : undefined}
+        scroll={events.length ? { x: uuid ? 680 : 980 } : undefined}
         pagination={eventsQuery.isError || !pagination?.totalItems ? false : {
           current: page,
           pageSize,
@@ -130,7 +130,7 @@ export const ChangeWorkspace = () => {
           setPage(nextPagination.current || 1);
           setPageSize(nextPagination.pageSize || 20);
         }}
-        locale={{ emptyText: eventsQuery.isError ? null : <Empty description={eventMode === "all" ? "暂无变更记录" : "当前来源暂无记录，可切换到「全部」"} /> }}
+        locale={{ emptyText: eventsQuery.isError || eventsQuery.isFetching ? null : <Empty description={eventMode === "all" ? "暂无变更记录" : "当前来源暂无记录，可切换到「全部」"} /> }}
       />
     </div>
   );

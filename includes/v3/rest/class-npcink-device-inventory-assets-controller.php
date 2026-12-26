@@ -580,7 +580,10 @@ class Npcink_Device_Inventory_Assets_Controller
 		if (is_wp_error($asset)) {
 			return $asset;
 		}
-		$result = $this->events->list_for_asset(intval($asset['id']), $request->get_param('page') ?: 1, $request->get_param('pageSize') ?: 20);
+		$result = $this->events->list_for_asset(
+			intval($asset['id']), $request->get_param('page') ?: 1, $request->get_param('pageSize') ?: 20,
+			array('event_mode' => $request->get_param('eventMode'), 'search' => $request->get_param('search'))
+		);
 		return $this->page_response($result, 'format_event');
 	}
 

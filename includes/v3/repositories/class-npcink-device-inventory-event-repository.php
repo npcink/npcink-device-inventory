@@ -38,50 +38,12 @@ class Npcink_Device_Inventory_Event_Repository
 		return $result;
 	}
 
-	public function list_for_asset($asset_id, $page, $page_size)
+	public function list_for_asset($asset_id, $page, $page_size, $filters = array())
 	{
-		global $wpdb;
-		$asset_id = intval($asset_id);
-		$page = max(1, intval($page));
-		$page_size = max(1, min(100, intval($page_size)));
-		$offset = ($page - 1) * $page_size;
-		$cache_key = $this->build_cache_key(
-			'asset-list',
-			array(
-				'asset_id' => $asset_id,
-				'page' => $page,
-				'page_size' => $page_size,
-				'version' => $this->get_list_cache_version(),
-			)
-		);
-		$cached = wp_cache_get($cache_key, self::CACHE_GROUP);
-		if ($cached !== false) {
-			return $cached;
-		}
-
-		$table = Npcink_Device_Inventory_V3_Tables::events();
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery -- Plugin-owned event table queries are wrapped in the object cache.
-		$total = $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM %i WHERE asset_id = %d', $table, $asset_id));
-		if ($total === null || !empty($wpdb->last_error)) {
+		if (intval($asset_id) < 1) {
 			return null;
 		}
-		$items = $wpdb->get_results(
-			$wpdb->prepare(
-				'SELECT * FROM %i WHERE asset_id = %d ORDER BY created_at DESC, id DESC LIMIT %d OFFSET %d',
-				$table,
-				$asset_id,
-				$page_size,
-				$offset
-			),
-			ARRAY_A
-		);
-		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery
-		if (!is_array($items) || !empty($wpdb->last_error)) {
-			return null;
-		}
-		$result = array('items' => $items, 'total' => intval($total), 'page' => $page, 'pageSize' => $page_size);
-		wp_cache_set($cache_key, $result, self::CACHE_GROUP, self::CACHE_TTL);
-		return $result;
+		return $this->list_all(array('asset_id' => intval($asset_id), 'page' => $page, 'pageSize' => $page_size) + $filters);
 	}
 
 	public function list_all($args)
@@ -92,6 +54,7 @@ class Npcink_Device_Inventory_Event_Repository
 		$offset = ($page - 1) * $page_size;
 		$events_table = Npcink_Device_Inventory_V3_Tables::events();
 		$assets_table = Npcink_Device_Inventory_V3_Tables::assets();
+		$asset_id = intval($args['asset_id'] ?? 0);
 		$event_mode = isset($args['event_mode']) ? sanitize_key($args['event_mode']) : '';
 		if ($event_mode !== 'manual' && $event_mode !== 'auto') {
 			$event_mode = '';
@@ -103,6 +66,7 @@ class Npcink_Device_Inventory_Event_Repository
 		$cache_key = $this->build_cache_key(
 			'all-list',
 			array(
+				'asset_id' => $asset_id,
 				'event_mode' => $event_mode,
 				'event_source' => $event_source,
 				'event_type' => $event_type,
@@ -118,63 +82,27 @@ class Npcink_Device_Inventory_Event_Repository
 		}
 
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery -- Plugin-owned event table queries are wrapped in the object cache.
-		$total = $wpdb->get_var(
-			$wpdb->prepare(
-				"SELECT COUNT(*) FROM %i e
-				LEFT JOIN %i a ON a.id = e.asset_id
-				WHERE (%s = '' OR (%s = 'manual' AND e.event_source = 'manual') OR (%s = 'auto' AND e.event_source IN ('upload', 'system', 'import')))
-				AND (%s = '' OR e.event_source = %s)
-				AND (%s = '' OR e.event_type = %s)
-				AND (%s = '' OR e.message LIKE %s OR e.field_name LIKE %s OR a.asset_number LIKE %s OR a.name LIKE %s)",
-				$events_table,
-				$assets_table,
-				$event_mode,
-				$event_mode,
-				$event_mode,
-				$event_source,
-				$event_source,
-				$event_type,
-				$event_type,
-				$search,
-				$like,
-				$like,
-				$like,
-				$like
-			)
-		);
+		// One predicate for count and page. Match before pagination, including legacy values.
+		$from = " FROM %i e LEFT JOIN %i a ON a.id = e.asset_id
+			WHERE (%d = 0 OR e.asset_id = %d)
+			AND (%s = '' OR (%s = 'manual' AND e.event_source IN ('manual', 'admin')) OR (%s = 'auto' AND e.event_source IN ('upload', 'system', 'import')))
+			AND (%s = '' OR e.event_source = %s) AND (%s = '' OR e.event_type = %s)
+			AND (%s = '' OR e.message LIKE %s OR e.field_name LIKE %s OR a.asset_number LIKE %s OR a.name LIKE %s
+				OR e.old_value LIKE %s OR e.new_value LIKE %s OR e.actor_name LIKE %s OR e.created_at LIKE %s
+				OR (e.event_source = 'manual' AND e.payload_json LIKE %s))";
+		$params = array($events_table, $assets_table, $asset_id, $asset_id, $event_mode, $event_mode, $event_mode,
+			$event_source, $event_source, $event_type, $event_type, $search, $like, $like, $like, $like, $like, $like, $like, $like, $like);
+		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared -- Shared literal SQL only; all values and identifiers are bound.
+		$total = $wpdb->get_var($wpdb->prepare('SELECT COUNT(*)' . $from, $params));
 		if ($total === null || !empty($wpdb->last_error)) {
 			return null;
 		}
+		$fields = $asset_id ? 'e.*' : 'e.*, a.uuid AS asset_uuid, a.asset_number, a.name AS asset_name, a.asset_type, a.status, a.department, a.owner_name';
 		$items = $wpdb->get_results(
-			$wpdb->prepare(
-				"SELECT e.*, a.uuid AS asset_uuid, a.asset_number, a.name AS asset_name, a.asset_type, a.status, a.department, a.owner_name
-			FROM %i e
-			LEFT JOIN %i a ON a.id = e.asset_id
-			WHERE (%s = '' OR (%s = 'manual' AND e.event_source = 'manual') OR (%s = 'auto' AND e.event_source IN ('upload', 'system', 'import')))
-			AND (%s = '' OR e.event_source = %s)
-			AND (%s = '' OR e.event_type = %s)
-			AND (%s = '' OR e.message LIKE %s OR e.field_name LIKE %s OR a.asset_number LIKE %s OR a.name LIKE %s)
-			ORDER BY e.created_at DESC, e.id DESC
-			LIMIT %d OFFSET %d",
-				$events_table,
-				$assets_table,
-				$event_mode,
-				$event_mode,
-				$event_mode,
-				$event_source,
-				$event_source,
-				$event_type,
-				$event_type,
-				$search,
-				$like,
-				$like,
-				$like,
-				$like,
-				$page_size,
-				$offset
-			),
+			$wpdb->prepare('SELECT ' . $fields . $from . ' ORDER BY e.created_at DESC, e.id DESC LIMIT %d OFFSET %d', array_merge($params, array($page_size, $offset))),
 			ARRAY_A
 		);
+		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared
 		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery
 
 		if (!is_array($items) || !empty($wpdb->last_error)) {

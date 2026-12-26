@@ -26,7 +26,7 @@ import { useEffect, useMemo, useState } from "react";
 import { AssetCard } from "@/pages/assets/AssetCard";
 import { bulkUpdateChanges } from "@/pages/shared/assets";
 import { initialAssetsForParams, invalidateAssetViews } from "@/pages/shared/cache";
-import { normalizeDepartmentList } from "@/pages/shared/departments";
+import { departmentSelectOptions, normalizeDepartmentList } from "@/pages/shared/departments";
 import { assetUpdateDateText, isComputerAsset } from "@/pages/shared/finance";
 import {
   ASSET_SCOPE_OPTIONS,
@@ -68,6 +68,8 @@ const AssetList = ({ assetScope, onScopeChange }: { assetScope: AssetScope; onSc
   const [pageSize, setPageSize] = useState(10);
   const [search, setSearch] = useState("");
   const [searchDraft, setSearchDraft] = useState("");
+  const [expanded, setExpanded] = useState(false);
+  const [department, setDepartment] = useState<string>();
   const [status, setStatus] = useState<string | undefined>();
   const [category, setCategory] = useState<string | undefined>();
   const [purchasePlatform, setPurchasePlatform] = useState<string | undefined>();
@@ -79,11 +81,13 @@ const AssetList = ({ assetScope, onScopeChange }: { assetScope: AssetScope; onSc
   const [selectedUuids, setSelectedUuids] = useState<Set<string>>(new Set());
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [dismissedImport, setDismissedImport] = useState<typeof importResult>();
-  const hasFilters = Boolean(search || status || category || purchasePlatform || financialDataStatus);
+  const extraCount = [category, purchasePlatform, financialDataStatus].filter(Boolean).length;
+  const hasFilters = Boolean(department || search || status || category || purchasePlatform || financialDataStatus);
   const clearFilters = () => {
     setPage(1);
     setSearch("");
     setSearchDraft("");
+    setDepartment(undefined);
     setStatus(undefined);
     setCategory(undefined);
     setPurchasePlatform(undefined);
@@ -95,13 +99,14 @@ const AssetList = ({ assetScope, onScopeChange }: { assetScope: AssetScope; onSc
       pageSize,
       search,
       assetScope,
+      department,
       status,
       category,
       purchasePlatform: assetScope === "other" ? purchasePlatform : undefined,
       financialDataStatus: assetScope === "other" ? undefined : financialDataStatus,
       sortBy: "latestObserved" as const,
     }),
-    [assetScope, category, financialDataStatus, page, pageSize, purchasePlatform, search, status]
+    [assetScope, category, department, financialDataStatus, page, pageSize, purchasePlatform, search, status]
   );
   const initialAssetsData = useMemo(
     () => initialAssetsForParams(queryParams),
@@ -115,7 +120,7 @@ const AssetList = ({ assetScope, onScopeChange }: { assetScope: AssetScope; onSc
 
   useEffect(() => {
     setSelectedUuids(new Set());
-  }, [assetScope, category, financialDataStatus, page, pageSize, purchasePlatform, search, status]);
+  }, [assetScope, category, department, financialDataStatus, page, pageSize, purchasePlatform, search, status]);
 
   const createMutation = useMutation(createAsset, {
     onSuccess: (asset) => {
@@ -322,7 +327,7 @@ const AssetList = ({ assetScope, onScopeChange }: { assetScope: AssetScope; onSc
         <div>
           <p>{asset ? asset.assetNumber || asset.uuid : `已选 ${targets.length} 条资产`} 将退出日常资产管理。</p>
           <p>归档后不参与列表、统计和资产表格导出；历史数据与资产编号仍会保留。</p>
-          <p><strong>归档后可通过“已归档”筛选找到资产，并在详情设置中把状态恢复为在用。</strong></p>
+          <p><strong>归档后可通过“已归档”筛选找到资产，并在资产详情中编辑状态，恢复为在用。</strong></p>
         </div>
       ),
       okText: "确认归档",
@@ -357,6 +362,20 @@ const AssetList = ({ assetScope, onScopeChange }: { assetScope: AssetScope; onSc
         </div>
         <div className="npcink-v3-toolbar">
           <div className="npcink-v3-toolbar-filters">
+            <div className="npcink-v3-toolbar-search">
+              <Input
+                allowClear
+                value={searchDraft}
+                placeholder={assetScope === "other" ? "搜索编号、名称、订单号、使用人" : "搜索编号、名称、使用人、部门"}
+                onChange={(event) => updateSearchDraft(event.target.value)}
+                onPressEnter={submitSearch}
+              />
+              <Button
+                aria-label="搜索资产"
+                icon={<SearchOutlined />}
+                onClick={submitSearch}
+              />
+            </div>
             <Select
               allowClear
               placeholder={assetScope === "other" ? "设备状态" : "状态"}
@@ -368,6 +387,55 @@ const AssetList = ({ assetScope, onScopeChange }: { assetScope: AssetScope; onSc
               }}
               className="npcink-v3-filter"
             />
+            <Select allowClear showSearch placeholder="部门" className="npcink-v3-filter"
+              value={department} options={departmentSelectOptions(departmentOptions)}
+              disabled={!settingsQuery.isSuccess} onChange={(value) => { setPage(1); setDepartment(value); }} />
+            <Button aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+              {expanded ? "收起筛选" : "更多筛选"}{extraCount ? ` (${extraCount})` : ""}
+            </Button>
+            {hasFilters && <Button type="link" onClick={clearFilters}>清除筛选</Button>}
+          </div>
+          <div className="npcink-v3-toolbar-actions">
+            <Space.Compact>
+              <Button
+                type={viewMode === "card" ? "primary" : "default"}
+                onClick={() => setViewMode("card")}
+              >
+                卡片
+              </Button>
+              <Button
+                type={viewMode === "table" ? "primary" : "default"}
+                onClick={() => setViewMode("table")}
+              >
+                列表
+              </Button>
+            </Space.Compact>
+            {assetScope === "other" ? (
+              <Button type="primary" icon={<PlusOutlined aria-hidden="true" />} onClick={openCreateModal}>
+                新增
+              </Button>
+            ) : null}
+            <Dropdown
+              trigger={["click"]}
+              menu={{
+                items: [
+                  { key: "import", label: "导入表格" },
+                  { key: "export", label: "导出表格" },
+                ],
+                onClick: ({ key }) => {
+                  if (key === "import") {
+                    setImportModalOpen(true);
+                  } else if (key === "export") {
+                    setExportModalOpen(true);
+                  }
+                },
+              }}
+            >
+              <Button>更多</Button>
+            </Dropdown>
+          </div>
+        </div>
+        {expanded && <div className="npcink-v3-extra-filters">
             {assetScope === "other" ? (
               <>
                 <Select
@@ -419,61 +487,7 @@ const AssetList = ({ assetScope, onScopeChange }: { assetScope: AssetScope; onSc
                 className="npcink-v3-filter"
               />
             ) : null}
-            <div className="npcink-v3-toolbar-search">
-              <Input
-                allowClear
-                value={searchDraft}
-                placeholder={assetScope === "other" ? "搜索编号、名称、订单号、使用人" : "搜索编号、名称、使用人、部门"}
-                onChange={(event) => updateSearchDraft(event.target.value)}
-                onPressEnter={submitSearch}
-              />
-              <Button
-                aria-label="搜索资产"
-                icon={<SearchOutlined />}
-                onClick={submitSearch}
-              />
-          </div>
-          </div>
-          <div className="npcink-v3-toolbar-actions">
-            <Space.Compact>
-              <Button
-                type={viewMode === "card" ? "primary" : "default"}
-                onClick={() => setViewMode("card")}
-              >
-                卡片
-              </Button>
-              <Button
-                type={viewMode === "table" ? "primary" : "default"}
-                onClick={() => setViewMode("table")}
-              >
-                列表
-              </Button>
-            </Space.Compact>
-            {assetScope === "other" ? (
-              <Button type="primary" icon={<PlusOutlined aria-hidden="true" />} onClick={openCreateModal}>
-                新增
-              </Button>
-            ) : null}
-            <Dropdown
-              trigger={["click"]}
-              menu={{
-                items: [
-                  { key: "import", label: "导入表格" },
-                  { key: "export", label: "导出表格" },
-                ],
-                onClick: ({ key }) => {
-                  if (key === "import") {
-                    setImportModalOpen(true);
-                  } else if (key === "export") {
-                    setExportModalOpen(true);
-                  }
-                },
-              }}
-            >
-              <Button>更多</Button>
-            </Dropdown>
-          </div>
-        </div>
+        </div>}
       </div>
       {selectedCount > 0 ? (
         <div className="npcink-v3-batch-actions">

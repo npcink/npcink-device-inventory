@@ -6,7 +6,7 @@ import type { InventorySettings } from "@/type/v3";
 import { RestUrl } from "@/utils/index";
 import { PlusOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Form, Input, InputNumber, Modal, Select, Space, Switch, Typography, message } from "antd";
+import { Alert, Button, Form, Input, InputNumber, Modal, Select, Switch, Typography, message } from "antd";
 import { useEffect, useState } from "react";
 import { TokenModal } from "@/pages/settings/TokenModal";
 import { AssistantTokenModal } from "@/pages/settings/AssistantTokenModal";
@@ -21,6 +21,7 @@ const { Text, Title } = Typography;
 export const SettingsWorkspace = () => {
   const [form] = Form.useForm<InventorySettings>();
   const selectedDepartments = Form.useWatch("departments", form);
+  const deleteOnUninstall = Form.useWatch("deleteDataOnUninstall", form);
   const [backupImportModalOpen, setBackupImportModalOpen] = useState(false);
   const [tokenModalOpen, setTokenModalOpen] = useState(false);
   const [assistantTokenModalOpen, setAssistantTokenModalOpen] = useState(false);
@@ -75,7 +76,7 @@ export const SettingsWorkspace = () => {
       <div className="npcink-v3-section-header">
         <div>
           <Title level={3}>设置</Title>
-          <Text type="secondary">管理客户端接入、部门、数据保留与备份恢复。</Text>
+          <Text type="secondary">管理设备上传、AI 访问、部门与数据保留。</Text>
         </div>
       </div>
       {settingsQuery.isError ? (
@@ -83,7 +84,7 @@ export const SettingsWorkspace = () => {
           type="error"
           showIcon
           message="设置加载失败"
-          description="为避免覆盖现有配置，加载成功前不能保存设置或管理客户端令牌。"
+          description="为避免覆盖现有配置，加载成功前不能保存设置或管理令牌。"
           action={<Button onClick={() => settingsQuery.refetch()}>重试</Button>}
         />
       ) : null}
@@ -104,8 +105,8 @@ export const SettingsWorkspace = () => {
         >
           <div className="npcink-v3-settings-section">
             <div className="npcink-v3-settings-section-head">
-              <Title level={4}>客户端接入</Title>
-              <Space><Button disabled={settingsQuery.isError || settingsQuery.isLoading} onClick={() => setTokenModalOpen(true)}>管理客户端令牌</Button><Button disabled={settingsQuery.isError || settingsQuery.isLoading} onClick={() => setAssistantTokenModalOpen(true)}>管理 AI 只读令牌</Button></Space>
+              <Title level={4}>设备接入</Title>
+              <Button disabled={!settingsQuery.isSuccess} onClick={() => setTokenModalOpen(true)}>管理上传令牌</Button>
             </div>
             <div className="npcink-v3-settings-grid">
               <Form.Item
@@ -116,6 +117,13 @@ export const SettingsWorkspace = () => {
                 <Input placeholder={RestUrl} />
               </Form.Item>
             </div>
+          </div>
+          <div className="npcink-v3-settings-section">
+            <div className="npcink-v3-settings-section-head">
+              <Title level={4}>AI 数据访问</Title>
+              <Button disabled={!settingsQuery.isSuccess} onClick={() => setAssistantTokenModalOpen(true)}>管理 AI 只读令牌</Button>
+            </div>
+            <Text type="secondary">授权本地 AI 查询本站资产、硬件、身份复核和登记金额。此令牌不能用于设备上传。</Text>
           </div>
           <div className="npcink-v3-settings-section">
             <Title level={4}>采集快照保留</Title>
@@ -172,8 +180,8 @@ export const SettingsWorkspace = () => {
               </div>
             </div>
           </div>
-          <div className="npcink-v3-settings-section npcink-v3-danger-section">
-            <Title level={4}>危险操作</Title>
+          <details className="npcink-v3-settings-section npcink-v3-danger-section">
+            <summary>危险操作 · 卸载数据策略{deleteOnUninstall ? "（已选择删除）" : ""}</summary>
             <div className="npcink-v3-settings-grid">
               <div className="npcink-v3-setting-switch-row">
                 <div>
@@ -185,7 +193,7 @@ export const SettingsWorkspace = () => {
                 </Form.Item>
               </div>
             </div>
-          </div>
+          </details>
           <div className="npcink-v3-settings-actions">
             {hasUnsavedChanges ? <Text type="warning">有未保存的更改</Text> : null}
             <Button type="primary" htmlType="submit" disabled={settingsQuery.isError || settingsQuery.isLoading} loading={settingsMutation.isLoading}>
@@ -195,6 +203,7 @@ export const SettingsWorkspace = () => {
         </Form>
       </div>
       <div className="npcink-v3-data-tools">
+        <Title level={4}>备份与恢复</Title>
         <BackupManagementPanels onOpenImport={() => {
           if (hasUnsavedChanges) return message.warning("请先保存设置，或刷新页面放弃修改后再恢复备份");
           setBackupImportModalOpen(true);
