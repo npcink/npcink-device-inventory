@@ -6,7 +6,7 @@ assets. Preview builds remain unsigned packaging checks, not updater acceptance.
 
 ## Versions and source
 
-Current development candidate: plugin **3.2.5**, recommended Device Agent **0.4.8**.
+Current development candidate: plugin **3.2.6**, recommended Device Agent **0.4.9**.
 Device Agent **0.4.6** remains the minimum compatible client because both use
 request signature v2. The previous formal release is plugin 3.2.3 with Agent 0.4.4.
 Do not reuse those older published versions.
@@ -54,7 +54,7 @@ produce the signed update manifests. It cannot certify automatic updates.
 ## Signed draft candidate
 
 Only after source and local gates are ready, create the new plugin version tag
-(for example `v3.2.5`) and push it. Tag creation/push is a separate release action;
+(for example `v3.2.6`) and push it. Tag creation/push is a separate release action;
 these documentation commands are not automatically executed by local checks.
 
 `Build release packages` selects plugin-only or full desktop scope. Desktop
@@ -87,7 +87,7 @@ To inspect a draft locally, use an empty output directory and a checkout of the
 candidate tag:
 
 ```bash
-TAG_NAME=v3.2.5 npm run check:published-release -- candidate-assets --draft
+TAG_NAME=v3.2.6 npm run check:published-release -- candidate-assets --draft
 npm run check:desktop-manifests -- candidate-assets
 npm run check:release-assets -- candidate-assets
 ```
