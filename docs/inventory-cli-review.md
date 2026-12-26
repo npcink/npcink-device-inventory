@@ -44,6 +44,13 @@ wp npcink inventory overview --user=admin
 
 后台仅保留资产台账、变更记录和设置。台账“更多”导入或导出，详情核对最近两次采集；设置中备份恢复。用 `quality` 查缺项，`collection` 查采集时间，`hardware` 按实际需求分析配置，`changes` 查跨设备变化，`identity --simulate` 核对历史候选。旧页面按 IP 或网卡地址分组的风险提示已取消，不把普通网卡地址视作唯一设备证据。按需经授权另查 `value`，按资产 ID 对齐，不从历史自动值推算当前净值。旧的更新脚本、`--planning`、`calculationInputs` 和固定更新阈值已删除。
 
+电脑详情的设备概览、完整配置和变更历史分别用于核对摘要、明细与事件。技术信息按需读取身份与历史快照；编辑资产可恢复归档状态。人工操作含管理员复核；采集 / 导入 / 系统含三种自动来源。单机与全站都在分页前筛选。手工添加记录不等于已采集，复核仍由管理员在预检页完成。
+
+开发版远程只读入口：仅在获准并已安全配置 `NPCINK_INVENTORY_URL`（HTTPS）及 `NPCINK_INVENTORY_TOKEN` 的本机使用 `node bin/npcink-inventory.mjs overview`。不把密钥放进参数、日志或聊天。远端结果将业务对象放在 `data`，WP-CLI 将其字段置于顶层；同一查询服务，独立授权。财务、全站模拟及人工确认遵守上文范围。当前部署未验证。
+
+<details>
+<summary>旧阶段记录（以下脚本、页面和阈值不是当前操作指引）</summary>
+
 ## 历史：第三阶段验证（旧入口已移除）
 
 专项入口只保留资料缺项、硬件盘点、价值概览。以下描述取代下文较早阶段对更新候选和硬件变化的保留判断。
@@ -88,3 +95,5 @@ wp npcink inventory overview --user=admin
 复查：根目录 `npm run check:fixtures`、`composer phpstan`、`composer phpcs`、`npm run check:desktop-quality`；`vite-admin` 下 `npm run check:analysis-pagination`、`npm run check:ledger`、`npm run check:hardware-audit`、`npm run lint`、`npm run build`，再回根目录 `npm run check:bundle-budget`。使用隔离副本跑 `npm run check:docker`，该脚本会重建 `release/` 和 `sj/`，不要覆盖正在验收的包。
 
 本轮桌面端检查：采集器 74 项、Tauri 13 项测试通过，格式、Clippy、前端构建通过。首次拉取 RustSec 数据库成功并发现 serde_json 问题；修复后对两份锁文件分别运行 `cargo audit --no-fetch`（仍检查撤回包），使用本轮已下载的 1667 条公告，均无阻断项。完整 `check:desktop-quality` 重跑在再次拉取公告库时失败，不能记为整套通过。两端 npm 依赖审计均为 0。CLI 已补真实 WordPress 插件启用与命令测试，见上文。
+
+</details>

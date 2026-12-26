@@ -2,6 +2,8 @@
 
 此页归档原有完整文档目录；其中阶段结论仅代表记录当时的状态。现行入口见[当前文档](../README.md)。
 
+- [「盘点项目冗余功能」会话收尾（2026-11-27）](scope-simplification-session-closeout-2026-11-27.md)：范围取舍、已落实的精简、验证边界与实机/发布交接。
+
 # Documentation Map
 
 This folder keeps the current product contracts, development guardrails, release procedures, verification records, and historical notes for Npcink Device Inventory.

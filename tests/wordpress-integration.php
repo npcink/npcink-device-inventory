@@ -536,6 +536,48 @@ try {
 	}
 	$wpdb->delete($review_table, array('reference' => $ref));
 
+	// Real REST dispatch and persistence on disposable data only. The separate PHP
+	// bootstrap fixture verifies this does not depend on the CLI class being loaded.
+	$assistant_token = Npcink_Device_Inventory_Assistant_Auth::create('integration');
+	npcink_integration_assert(is_array($assistant_token), 'Assistant token not persisted.');
+	$assistant_read = static function ($view, $params = array(), $authorized = true) use ($assistant_token) {
+		$request = new WP_REST_Request('GET', '/npcink-device-inventory/v1/assistant/' . $view);
+		$request->set_query_params($params);
+		if ($authorized) {
+			$request->set_header('Authorization', 'Bearer ' . $assistant_token['token']);
+		}
+		return rest_do_request($request);
+	};
+	$admin_id = get_current_user_id();
+	wp_set_current_user(0);
+	try {
+		npcink_integration_assert($assistant_read('overview', array(), false)->get_status() === 401, 'Missing credential accepted.');
+		foreach (array('overview', 'asset', 'hardware', 'quality', 'value', 'identity', 'changes', 'collection') as $view) {
+			$params = $view === 'asset' ? array('id' => (string) $first['id']) : array();
+			$response = $assistant_read($view, $params);
+			$expected = Npcink_Device_Inventory_Query::read($view, array(), $params['id'] ?? null, new DateTimeImmutable('now', wp_timezone()));
+			npcink_integration_assert($response->get_status() === 200 && $response->get_data()['data'] === $expected, 'Assistant mismatch: ' . $view);
+		}
+		$write = new WP_REST_Request('POST', '/npcink-device-inventory/v1/assistant-tokens');
+		$write->set_header('Authorization', 'Bearer ' . $assistant_token['token']);
+		npcink_integration_assert(rest_do_request($write)->get_status() === 403, 'Read token granted management.');
+	} finally {
+		wp_set_current_user($admin_id);
+		npcink_integration_assert(Npcink_Device_Inventory_Assistant_Auth::revoke($assistant_token['id']) === true, 'Revoke failed.');
+	}
+	npcink_integration_assert($assistant_read('overview')->get_status() === 401, 'Revoked credential accepted.');
+	$history_asset = $make_asset('computer', 'active');
+	foreach (array_merge(array('manual', 'admin', 'import', 'system'), array_fill(0, 32, 'upload')) as $source) {
+		npcink_integration_assert($events->create($history_asset['id'], array('event_source' => $source, 'event_type' => 'note', 'message' => 'fixture')), 'History write failed.');
+	}
+	foreach (array('manual' => 2, 'auto' => 34, '' => 36) as $mode => $total) {
+		$request = new WP_REST_Request('GET', '/npcink-device-inventory/v1/assets/' . $history_asset['uuid'] . '/events');
+		$request->set_query_params(array('eventMode' => $mode, 'page' => $mode ? 1 : 2, 'pageSize' => 20));
+		$response = rest_do_request($request);
+		$body = $response->get_data();
+		npcink_integration_assert($response->get_status() === 200 && $body['pagination']['totalItems'] === $total && count($body['data']) === ($mode ? min(20, $total) : 16), 'History pagination mismatch.');
+	}
+
 } finally {
 	global $wpdb;
 	foreach ($asset_ids as $id) {

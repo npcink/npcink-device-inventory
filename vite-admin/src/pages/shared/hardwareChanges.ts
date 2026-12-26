@@ -1,5 +1,5 @@
 import type { HardwareComparison } from "@/type/v3";
-import { formatBytes } from "@/utils/hardwareAudit";
+import { formatBytes } from "@/utils/hardwareFacts";
 
 export const changeLabels = { platform: "操作系统", cpu: "CPU", memoryBytes: "内存", diskBytes: "硬盘", model: "主板/机型", graphics: "显卡" };
 

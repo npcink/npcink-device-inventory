@@ -1,5 +1,5 @@
 import type { Asset, AssetType, JsonRecord } from "@/type/v3";
-import { assetHardwareContext, firstText, formatBytes, getRecord } from "@/utils/hardwareAudit";
+import { assetHardwareContext, firstText, formatBytes, getRecord } from "@/utils/hardwareFacts";
 import { DEFAULT_DEPARTMENT, isAllowedDepartment } from "@/pages/shared/departments";
 import {
   assetPurchaseDateText,

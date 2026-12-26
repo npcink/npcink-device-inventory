@@ -149,6 +149,7 @@ $npcink_blogs[1] = array(
 	'prefix' => 'wp_',
 	'options_table' => 'wp_options',
 	'options' => array(
+		Npcink_Device_Inventory_V3_Tables::ASSISTANT_TOKENS_OPTION => array('fixture'),
 		Npcink_Device_Inventory_V3_Tables::OPTION => array(
 			'delete_data_on_uninstall' => false,
 			'asset_number_prefix' => 'A',
@@ -165,6 +166,7 @@ $npcink_blogs[2] = array(
 	'prefix' => 'wp_2_',
 	'options_table' => 'wp_2_options',
 	'options' => array(
+		Npcink_Device_Inventory_V3_Tables::ASSISTANT_TOKENS_OPTION => array('fixture'),
 		Npcink_Device_Inventory_V3_Tables::OPTION => array(
 			'delete_data_on_uninstall' => true,
 			'asset_number_prefix' => 'B',
@@ -187,6 +189,7 @@ try {
 	Npcink_Device_Inventory_Admin_Uninstall::run();
 	npcink_multisite_assert($npcink_current_blog === $npcink_origin_blog, 'Multisite uninstall must restore the original site.');
 	npcink_multisite_assert(count($npcink_blogs[1]['tables']) === 5, 'A site that opted to keep data must retain its tables.');
+	npcink_multisite_assert(isset($npcink_blogs[1]['options'][Npcink_Device_Inventory_V3_Tables::ASSISTANT_TOKENS_OPTION]) && !isset($npcink_blogs[2]['options'][Npcink_Device_Inventory_V3_Tables::ASSISTANT_TOKENS_OPTION]), 'Assistant credentials must follow each site policy.');
 	npcink_multisite_assert(isset($npcink_blogs[1]['options'][Npcink_Device_Inventory_V3_Tables::OPTION]), 'A site that opted to keep data must retain its settings.');
 	npcink_multisite_assert($npcink_blogs[1]['options'][Npcink_Device_Inventory_V3_Tables::CLIENT_TOKENS_OPTION][0]['secret'] === 'keep-secret', 'A site that opted to keep data must retain its client tokens.');
 	npcink_multisite_assert(isset($npcink_blogs[1]['options']['npcink_v3_upload_nonce_keep']), 'A site that opted to keep data must retain replay protections.');

@@ -9,7 +9,7 @@ const directory = await mkdtemp(path.join(tmpdir(), "npcink-analysis-pagination-
 try {
   const output = path.join(directory, "analysis.mjs");
   await build({
-    entryPoints: ["src/services/analysis.ts"], outfile: output, bundle: true, platform: "node", format: "esm",
+    entryPoints: ["src/services/assetComparison.ts"], outfile: output, bundle: true, platform: "node", format: "esm",
     plugins: [{ name: "comparison-api-fixture", setup(builder) {
       builder.onResolve({ filter: /^\.\/v3$/ }, () => ({ path: "comparison-api", namespace: "fixture" }));
       builder.onLoad({ filter: /.*/, namespace: "fixture" }, () => ({ contents: "export const getComparisonObservations = (...args) => globalThis.npcinkComparisonPage(...args);" }));

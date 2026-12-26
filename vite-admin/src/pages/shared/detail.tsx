@@ -11,7 +11,7 @@ import {
   hardwareDiskRecords,
   isDiskVolume,
   toNumber,
-} from "@/utils/hardwareAudit";
+} from "@/utils/hardwareFacts";
 import { collectedFieldRows, withoutFields } from "./collectedFields";
 import { assetUpdateTimeText, effectiveFinancialResidualValue } from "@/pages/shared/finance";
 import {

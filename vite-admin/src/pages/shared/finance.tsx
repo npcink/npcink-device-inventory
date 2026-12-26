@@ -1,5 +1,5 @@
 import type { Asset, JsonRecord } from "@/type/v3";
-import { firstText, getRecord } from "@/utils/hardwareAudit";
+import { firstText, getRecord } from "@/utils/hardwareFacts";
 import { formatDate, formatDateOnly, formatLedgerDate, formatLedgerDateOnly } from "@/pages/shared/presentation";
 
 export const assetPurchaseRecord = (asset: Asset | null): JsonRecord => {

@@ -8,6 +8,7 @@ class Npcink_Device_Inventory_V3_Tables
 {
 	public const DEFAULT_DEPARTMENT = '未分配';
 	public const OPTION = 'npcink_device_inventory_v3_options';
+	public const ASSISTANT_TOKENS_OPTION = 'npcink_device_inventory_v3_assistant_tokens';
 	public const CLIENT_TOKENS_OPTION = 'npcink_device_inventory_v3_client_tokens';
 	public const ASSETS = 'npcink_assets';
 	public const IDENTITIES = 'npcink_asset_identities';

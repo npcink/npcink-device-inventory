@@ -6,11 +6,10 @@ const ASSET_LIST_CACHE_PREFIX = "npcinkDeviceInventoryAssetList:";
 
 export const invalidateAssetViews = (queryClient: QueryClient) => Promise.all([
   "v3-assets",
-  "v3-analysis-observations",
+  "v3-asset-comparison",
   "v3-assets-import-index",
   "v3-export-preview",
   "v3-asset",
-  "v3-asset-events",
   "v3-events",
 ].map((key) => queryClient.invalidateQueries([key])));
 

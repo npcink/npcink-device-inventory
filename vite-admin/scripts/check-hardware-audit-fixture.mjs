@@ -7,9 +7,9 @@ import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 
 const root = path.resolve(new URL("..", import.meta.url).pathname);
-const entryPath = path.join(root, "src/utils/hardwareAudit.ts");
+const entryPath = path.join(root, "src/utils/hardwareFacts.ts");
 const outDir = await mkdtemp(path.join(tmpdir(), "npcink-hardware-audit-"));
-const outFile = path.join(outDir, "hardwareAudit.mjs");
+const outFile = path.join(outDir, "hardwareFacts.mjs");
 
 const aliasPlugin = {
   name: "npcink-alias",

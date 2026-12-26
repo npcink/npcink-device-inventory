@@ -31,6 +31,7 @@ export const BulkEditModal = ({ open, count, loading, categoryMode, departmentOp
 
   return (
     <Modal
+      className="npcink-v3-asset-form-modal"
       title="批量修改资产"
       open={open}
       onCancel={onClose}

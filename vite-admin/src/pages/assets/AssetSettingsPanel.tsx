@@ -1,7 +1,7 @@
 import { HelpLabel } from "@/components/HelpLabel";
 import { updateAsset } from "@/services/v3";
 import type { Asset } from "@/type/v3";
-import { assetHardwareContext, firstText } from "@/utils/hardwareAudit";
+import { assetHardwareContext, firstText } from "@/utils/hardwareFacts";
 import { useMutation } from "@tanstack/react-query";
 import { Button, DatePicker, Form, Input, InputNumber, Select, message } from "antd";
 import dayjs from "dayjs";
@@ -22,6 +22,7 @@ import {
   COMPUTER_DEVICE_TYPE_OPTIONS,
   DEFAULT_CUSTOM_CATEGORIES,
   EDITABLE_STATUS_OPTIONS,
+  STATUS_OPTIONS,
 } from "@/pages/shared/options";
 import { computerDeviceType, formatDateInput } from "@/pages/shared/presentation";
 
@@ -80,8 +81,7 @@ export const AssetSettingsPanel = ({ asset, departmentOptions = [], onUpdated, o
             <Form.Item label="IP 地址">
               <Input value={primaryIp} readOnly placeholder="暂无采集 IP" />
             </Form.Item>
-          </div>
-          <div className="npcink-v3-settings-grid npcink-v3-settings-grid-three">
+
             <Form.Item
               name="department"
               label={<HelpLabel label="部门" description="只能选择设置中维护的部门；未选择时会归入未分配。" />}
@@ -107,7 +107,7 @@ export const AssetSettingsPanel = ({ asset, departmentOptions = [], onUpdated, o
               name="status"
               label={<HelpLabel label="状态" description="选择报废后，将保留采购价，并把二手市场价和账面净值调整为 0。" />}
             >
-              <Select options={EDITABLE_STATUS_OPTIONS} />
+              <Select options={asset.status === "deleted" ? STATUS_OPTIONS : EDITABLE_STATUS_OPTIONS} />
             </Form.Item>
             <Form.Item name="category" label="设备类型">
               <Select
@@ -121,8 +121,8 @@ export const AssetSettingsPanel = ({ asset, departmentOptions = [], onUpdated, o
         </div>
 
         <div className="npcink-v3-settings-section">
-          <h4>财务参数</h4>
-          <div className="npcink-v3-settings-grid npcink-v3-settings-grid-three">
+          <h4>采购与财务</h4>
+          <div className="npcink-v3-settings-grid">
             <Form.Item name="purchasePrice" label="采购价">
               <InputNumber min={0} precision={2} className="npcink-v3-number" addonAfter="¥" />
             </Form.Item>
@@ -132,8 +132,7 @@ export const AssetSettingsPanel = ({ asset, departmentOptions = [], onUpdated, o
             <Form.Item name="financialResidualValue" label="登记净值（留空保留原值）">
               <InputNumber min={0} precision={2} className="npcink-v3-number" addonAfter="¥" />
             </Form.Item>
-          </div>
-          <div className="npcink-v3-settings-grid npcink-v3-settings-grid-three">
+
             <Form.Item
               name="orderTime"
               label="购置日期"
@@ -154,11 +153,13 @@ export const AssetSettingsPanel = ({ asset, departmentOptions = [], onUpdated, o
         </div>
 
         <div className="npcink-v3-settings-actions">
+          {asset.status !== "deleted" && (
+            <Button danger type="text" onClick={() => onArchive(asset)}>
+              归档设备
+            </Button>
+          )}
           <Button type="primary" htmlType="submit" loading={updateMutation.isLoading}>
             保存设置
-          </Button>
-          <Button danger type="text" onClick={() => onArchive(asset)}>
-            归档设备
           </Button>
         </div>
       </Form>
@@ -250,7 +251,7 @@ export const CustomAssetSettingsPanel = ({ asset, departmentOptions = [], onUpda
               name="status"
               label={<HelpLabel label="当前状态" description="选择报废后，将保留采购价，并把二手市场价和账面净值调整为 0。" />}
             >
-              <Select options={EDITABLE_STATUS_OPTIONS} />
+              <Select options={asset.status === "deleted" ? STATUS_OPTIONS : EDITABLE_STATUS_OPTIONS} />
             </Form.Item>
             <Form.Item name="ownerName" label="使用人 / 责任人">
               <Input placeholder="姓名或工号" />
@@ -334,11 +335,13 @@ export const CustomAssetSettingsPanel = ({ asset, departmentOptions = [], onUpda
 
         <div className="npcink-v3-settings-actions npcink-v3-custom-settings-actions">
           {updateMutation.isSuccess ? <span role="status">资产信息已保存</span> : null}
+          {asset.status !== "deleted" && (
+            <Button danger type="text" onClick={() => onArchive(asset)}>
+              归档设备
+            </Button>
+          )}
           <Button type="primary" htmlType="submit" loading={updateMutation.isLoading}>
             保存信息
-          </Button>
-          <Button danger type="text" onClick={() => onArchive(asset)}>
-            归档设备
           </Button>
         </div>
       </Form>
