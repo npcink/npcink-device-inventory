@@ -5,7 +5,8 @@ require_once __DIR__ . '/../includes/v3/class-npcink-device-inventory-v3-rest.ph
 Npcink_Device_Inventory_V3_Rest::load();
 if (!is_callable(array('Npcink_Device_Inventory_Query', 'read')) || class_exists('Npcink_Device_Inventory_Cli')) throw new Exception('REST must work without WP-CLI');
 class WP_Error {
- public function __construct(public $code, $message, $data) {}
+ public $code;
+ public function __construct($code, $message, $data) { $this->code = $code; }
 }
 function rest_ensure_response($result) { return $result; }
 function current_user_can($capability) { return false; }
@@ -35,8 +36,12 @@ $fail = true;
 if ($auth::create() !== null || $options) throw new Exception('Failed create returned a credential');
 $fail = false;
 $created=Npcink_Device_Inventory_Assistant_Auth::create('test');
-if (!str_starts_with($created['token'],'ndi_ai_')) throw new Exception('token prefix');
-$r=new class($created['token']) { public function __construct(private $token){} public function get_header($name){return $name==='authorization'?'Bearer '.$this->token:'';} };
+if (strpos($created['token'], 'ndi_ai_') !== 0) throw new Exception('token prefix');
+$r = new class($created['token']) {
+ private $token;
+ public function __construct($token) { $this->token = $token; }
+ public function get_header($name) { return $name === 'authorization' ? 'Bearer ' . $this->token : ''; }
+};
 if (!Npcink_Device_Inventory_Assistant_Auth::authenticate($r)) throw new Exception('token rejected');
 $bad=new class { public function get_header($name){return 'Bearer ndi_ai_bad';} };
 if (Npcink_Device_Inventory_Assistant_Auth::authenticate($bad)) throw new Exception('invalid token accepted');

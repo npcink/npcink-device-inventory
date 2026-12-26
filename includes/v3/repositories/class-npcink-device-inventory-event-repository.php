@@ -82,27 +82,47 @@ class Npcink_Device_Inventory_Event_Repository
 		}
 
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery -- Plugin-owned event table queries are wrapped in the object cache.
-		// One predicate for count and page. Match before pagination, including legacy values.
-		$from = " FROM %i e LEFT JOIN %i a ON a.id = e.asset_id
+		// Keep both statements literal for Plugin Check. Match the same rows before pagination.
+		$total = $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT COUNT(*) FROM %i e LEFT JOIN %i a ON a.id = e.asset_id
 			WHERE (%d = 0 OR e.asset_id = %d)
 			AND (%s = '' OR (%s = 'manual' AND e.event_source IN ('manual', 'admin')) OR (%s = 'auto' AND e.event_source IN ('upload', 'system', 'import')))
 			AND (%s = '' OR e.event_source = %s) AND (%s = '' OR e.event_type = %s)
 			AND (%s = '' OR e.message LIKE %s OR e.field_name LIKE %s OR a.asset_number LIKE %s OR a.name LIKE %s
 				OR e.old_value LIKE %s OR e.new_value LIKE %s OR e.actor_name LIKE %s OR e.created_at LIKE %s
-				OR (e.event_source = 'manual' AND e.payload_json LIKE %s))";
-		$params = array($events_table, $assets_table, $asset_id, $asset_id, $event_mode, $event_mode, $event_mode,
-			$event_source, $event_source, $event_type, $event_type, $search, $like, $like, $like, $like, $like, $like, $like, $like, $like);
-		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared -- Shared literal SQL only; all values and identifiers are bound.
-		$total = $wpdb->get_var($wpdb->prepare('SELECT COUNT(*)' . $from, $params));
+				OR (e.event_source = 'manual' AND e.payload_json LIKE %s))",
+				$events_table, $assets_table, $asset_id, $asset_id,
+				$event_mode, $event_mode, $event_mode,
+				$event_source, $event_source, $event_type, $event_type,
+				$search, $like, $like, $like, $like, $like, $like, $like, $like, $like
+			)
+		);
 		if ($total === null || !empty($wpdb->last_error)) {
 			return null;
 		}
-		$fields = $asset_id ? 'e.*' : 'e.*, a.uuid AS asset_uuid, a.asset_number, a.name AS asset_name, a.asset_type, a.status, a.department, a.owner_name';
+		// Only site-wide events expose an asset reference in the REST response.
 		$items = $wpdb->get_results(
-			$wpdb->prepare('SELECT ' . $fields . $from . ' ORDER BY e.created_at DESC, e.id DESC LIMIT %d OFFSET %d', array_merge($params, array($page_size, $offset))),
+			$wpdb->prepare(
+				"SELECT e.*, CASE WHEN %d = 0 THEN a.uuid END AS asset_uuid,
+			a.asset_number, a.name AS asset_name, a.asset_type, a.status, a.department, a.owner_name
+			FROM %i e LEFT JOIN %i a ON a.id = e.asset_id
+			WHERE (%d = 0 OR e.asset_id = %d)
+			AND (%s = '' OR (%s = 'manual' AND e.event_source IN ('manual', 'admin')) OR (%s = 'auto' AND e.event_source IN ('upload', 'system', 'import')))
+			AND (%s = '' OR e.event_source = %s) AND (%s = '' OR e.event_type = %s)
+			AND (%s = '' OR e.message LIKE %s OR e.field_name LIKE %s OR a.asset_number LIKE %s OR a.name LIKE %s
+				OR e.old_value LIKE %s OR e.new_value LIKE %s OR e.actor_name LIKE %s OR e.created_at LIKE %s
+				OR (e.event_source = 'manual' AND e.payload_json LIKE %s))
+			ORDER BY e.created_at DESC, e.id DESC LIMIT %d OFFSET %d",
+				$asset_id,
+				$events_table, $assets_table, $asset_id, $asset_id,
+				$event_mode, $event_mode, $event_mode,
+				$event_source, $event_source, $event_type, $event_type,
+				$search, $like, $like, $like, $like, $like, $like, $like, $like, $like,
+				$page_size, $offset
+			),
 			ARRAY_A
 		);
-		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared
 		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery
 
 		if (!is_array($items) || !empty($wpdb->last_error)) {
