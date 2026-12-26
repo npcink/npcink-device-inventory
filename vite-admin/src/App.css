@@ -1176,24 +1176,6 @@
   border-radius: 8px;
 }
 
-.npcink-v3-radio-stack {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 14px;
-  margin-top: 8px;
-}
-
-.npcink-v3-radio-stack .ant-radio-wrapper {
-  align-items: center;
-  margin-inline-end: 0;
-  line-height: 1.45;
-}
-
-.npcink-v3-radio-stack .ant-radio {
-  align-self: center;
-}
-
 .npcink-v3-export-range-note {
   display: block;
   margin-top: 4px;

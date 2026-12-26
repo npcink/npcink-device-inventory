@@ -1,7 +1,7 @@
 import { HelpLabel } from "@/components/HelpLabel";
 import { updateAsset } from "@/services/v3";
 import type { Asset } from "@/type/v3";
-import { assetHardwareContext, firstText } from "@/utils/hardwareAudit";
+import { assetHardwareContext, firstText } from "@/utils/hardwareFacts";
 import { useMutation } from "@tanstack/react-query";
 import { Button, DatePicker, Form, Input, InputNumber, Select, message } from "antd";
 import dayjs from "dayjs";

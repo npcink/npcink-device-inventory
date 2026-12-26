@@ -38,9 +38,8 @@ export const SettingsWorkspace = () => {
   });
   const cleanupMutation = useMutation(cleanupObservations, {
     onSuccess: (result) => {
-      queryClient.invalidateQueries(["v3-observations"]);
       queryClient.invalidateQueries(["v3-asset-observations"]);
-      queryClient.invalidateQueries(["v3-analysis-observations"]);
+      queryClient.invalidateQueries(["v3-asset-comparison"]);
       message.success(result.deleted ? `已清理 ${result.deleted} 条过期采集快照` : "没有需要清理的过期快照");
     },
   });
@@ -216,7 +215,6 @@ export const SettingsWorkspace = () => {
           invalidateAssetViews(queryClient);
           queryClient.invalidateQueries(["v3-asset-identities"]);
           queryClient.invalidateQueries(["v3-asset-observations"]);
-          queryClient.invalidateQueries(["v3-observations"]);
           queryClient.invalidateQueries(["v3-settings"]);
         }}
       />

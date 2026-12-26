@@ -1,5 +1,5 @@
 import type { Asset } from "@/type/v3";
-import { assetHardwareContext } from "@/utils/hardwareAudit";
+import { assetHardwareContext } from "@/utils/hardwareFacts";
 import { Checkbox } from "antd";
 import { cardBaseboardLabel, cardCpuLabel, cardGraphicsLabel, customAssetInfo } from "@/pages/shared/assets";
 import { assetUpdateDateText, isComputerAsset } from "@/pages/shared/finance";

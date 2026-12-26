@@ -1,5 +1,5 @@
 import type { AssetEvent, AssetReference } from "@/type/v3";
-import { getArray, getRecord } from "@/utils/hardwareAudit";
+import { getArray, getRecord } from "@/utils/hardwareFacts";
 import { normalizeAssetStatus } from "@/pages/shared/assets";
 import { EVENT_TYPE_OPTIONS, MANUAL_RECORD_OPTIONS } from "@/pages/shared/options";
 import { fieldText, optionLabel, statusLabel } from "@/pages/shared/presentation";

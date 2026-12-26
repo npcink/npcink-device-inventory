@@ -2,6 +2,8 @@
 
 2026-12-21，用户确认本地 CLI 的主要使用者是本地 AI。当前 `wp npcink inventory ...` 是运行在 WordPress 环境中的服务器端 WP-CLI，不能满足“本地 AI 不知道服务器信息”的目标。本决策不删除服务器端 WP-CLI；新增最小远程只读链路。
 
+> 后续实现见 [ADR-025](ADR-025-inventory-query-history.md)：共同事实入口已从 CLI 类移入 `Npcink_Device_Inventory_Query::read()`。当前本机命令使用环境变量，不实现别名管理。
+
 ## 边界
 
 - WordPress 插件继续是唯一事实和生命周期来源；现有 `Npcink_Device_Inventory_Cli::read()` 作为 WP-CLI 与远程查询的共同事实入口。

@@ -6,7 +6,7 @@
 
 产品的核心价值很窄且明确：管理员维护资产；Device Agent 上传电脑硬件事实；系统以可解释、可审计的规则匹配资产并保留观测与事件；管理端可以基于这些事实提供受约束的只读分析。它不是公开查询门户、ITSM、远程运维、工单或通用报表平台。
 
-当前精简范围与重开条件以 [ADR-022](decisions/ADR-022-ledger-cli-simplification.md) 为准。先读已有归档，再决定是否恢复能力。员工上传，管理员维护台账，跨设备分析使用只读 CLI。
+当前精简范围与重开条件见 [ADR-022](decisions/ADR-022-ledger-cli-simplification.md) 和 [ADR-025](decisions/ADR-025-inventory-query-history.md)。先读已有归档，再决定是否恢复能力。员工上传，管理员维护台账，跨设备分析使用只读 CLI。
 
 上传错误、有限重试、分层验收和 Git/worktree 收尾按[上传可靠性开发与收尾规范](upload-reliability-and-closeout-standard.md)执行；最新阶段状态与未完成事项见[2026-11-18交接](upload-session-closeout-2026-11-18.md)。后文的日期历史不代表这些待办已完成。
 

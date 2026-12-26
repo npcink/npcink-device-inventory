@@ -1,5 +1,5 @@
 import type { JsonRecord } from "@/type/v3";
-import { formatBytes, getRecord } from "@/utils/hardwareAudit";
+import { formatBytes, getRecord } from "@/utils/hardwareFacts";
 import type { DetailSpecRow } from "./detail";
 
 const labels: Record<string, string> = {

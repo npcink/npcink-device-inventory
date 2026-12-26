@@ -1,4 +1,4 @@
-import { fetchAssetComparison } from "@/services/analysis";
+import { fetchAssetComparison } from "@/services/assetComparison";
 import { describeChange } from "@/pages/shared/hardwareChanges";
 import {
   createAssetEvent,
@@ -7,7 +7,7 @@ import {
   getAssetObservations,
 } from "@/services/v3";
 import type { Asset, AssetEventInput, AssetIdentity, AssetObservation, JsonRecord } from "@/type/v3";
-import { assetHardwareContext, firstText, formatBytes, hardwareMemoryBytes } from "@/utils/hardwareAudit";
+import { assetHardwareContext, firstText, formatBytes, hardwareMemoryBytes } from "@/utils/hardwareFacts";
 import { ChangeWorkspace } from "@/pages/events/ChangeWorkspace";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { invalidateAssetViews } from "@/pages/shared/cache";
@@ -88,7 +88,7 @@ const DetailDrawerContent = ({
     initialDataUpdatedAt: 0,
   });
   const asset = assetQuery.data || null;
-  const comparison = useQuery(["v3-analysis-observations", asset?.id], ({ signal }) => fetchAssetComparison(asset!.id, signal), {
+  const comparison = useQuery(["v3-asset-comparison", asset?.id], ({ signal }) => fetchAssetComparison(asset!.id, signal), {
     enabled: enabled && isComputerAsset(asset) && asset?.status !== "deleted" && activeTab === "overview",
     retry: false,
   });
