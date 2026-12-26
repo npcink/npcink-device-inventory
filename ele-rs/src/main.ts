@@ -118,11 +118,12 @@ app.innerHTML = `
 
                 <details class="config-toolbar" id="configImportToolbar" open>
                   <summary>上传设置</summary>
+                  <p id="configHint" class="tip">首次使用，请导入管理员提供的配置，或手动填写。</p>
                   <div class="config-actions">
                     <button class="button config-button config-button-dark" id="importConfigButton" type="button">导入配置</button>
                     <button class="button config-button config-button-light" id="manualConfigButton" type="button" aria-controls="manualConfigDialog">手动填写</button>
-                    <button class="button config-button config-button-light" id="verifyConfigButton" type="button">验证连接</button>
-                    <button class="button config-button config-button-light" id="clearConfigButton" type="button">清除配置</button>
+                    <button class="button config-button config-button-light" id="verifyConfigButton" type="button" hidden>验证连接</button>
+                    <button class="button config-button config-button-light" id="clearConfigButton" type="button" hidden>清除配置</button>
                   </div>
                 </details>
 
@@ -252,6 +253,7 @@ app.innerHTML = `
 const siteInput = document.querySelector<HTMLInputElement>("#site")!;
 const nameInput = document.querySelector<HTMLInputElement>("#name")!;
 const tokenInput = document.querySelector<HTMLInputElement>("#token")!;
+const configHint = document.querySelector<HTMLElement>("#configHint")!;
 const configStateText = document.querySelector<HTMLElement>("#configStateText")!;
 const configImportToolbar = document.querySelector<HTMLDetailsElement>("#configImportToolbar")!;
 const manualConfigButton = document.querySelector<HTMLButtonElement>("#manualConfigButton")!;
@@ -1033,6 +1035,9 @@ const settingsSummaryRows = () => {
 const renderConfigStatus = (config: AgentConfig = getConfig()) => {
   const canSubmit = hasUploadConfig(config);
   submitButton.hidden = !canSubmit;
+  configHint.hidden = canSubmit;
+  verifyConfigButton.hidden = !canSubmit;
+  clearConfigButton.hidden = !hasUploadConfig(activeConfig);
 
   if (config.site && config.token) {
     const label = config.preset_label ? `已导入：${config.preset_label}` : "已保存";
@@ -1139,6 +1144,12 @@ const saveConfig = async (options: { quietMissing?: boolean } = {}) => {
   return true;
 };
 
+const promptVerification = () => {
+  configImportToolbar.open = true;
+  setToast("配置已保存，请先验证连接，再上传设备信息。", "ok");
+  verifyConfigButton.focus();
+};
+
 const saveManualConfig = async () => {
   try {
     manualDialogMessage.textContent = "";
@@ -1148,7 +1159,7 @@ const saveManualConfig = async () => {
       return;
     }
     closeManualConfigDialog();
-    setToast("上传配置已保存。", "ok");
+    promptVerification();
   } catch (error) {
     manualDialogMessage.textContent = errorMessage(error);
   }
@@ -1175,7 +1186,7 @@ const importConfig = async () => {
     renderConfig(config);
     closeManualConfigDialog();
     closeImportDialog();
-    setToast("上传配置已导入。", "ok");
+    promptVerification();
     logAppEvent("info", "ui.import_config_succeeded", config.token ? "token_present=true" : "token_present=false");
   } catch (error) {
     const message = errorMessage(error);
@@ -1210,6 +1221,7 @@ const verifyConfig = async () => {
     const result = await invoke<string>("verify_upload_config", { config, onProgress: uploadProgressChannel() });
     verifiedConfigKey = `${config.site}\n${config.token}`;
     renderConfigStatus(config);
+    configImportToolbar.open = false;
     setToast(result || "连接正常。", "ok");
   } catch (error) {
     verifiedConfigKey = "";
@@ -1622,6 +1634,8 @@ submitButton.addEventListener("click", async () => {
       data: snapshot.data,
       onProgress: uploadProgressChannel(),
     });
+    verifiedConfigKey = `${activeConfig.site}\n${activeConfig.token}`;
+    renderConfigStatus(activeConfig);
     lastSubmittedAt = new Date();
     lastSubmittedConfigLabel = configLabel();
     renderSubmitMeta();
@@ -1629,6 +1643,7 @@ submitButton.addEventListener("click", async () => {
     showSubmitResult("success", "上传成功", formatSubmitResultMessage(response));
   } catch (error) {
     setToast("");
+    configImportToolbar.open = true;
     showSubmitResult("error", "上传失败", errorMessage(error));
   } finally {
     networkProgressGeneration += 1;

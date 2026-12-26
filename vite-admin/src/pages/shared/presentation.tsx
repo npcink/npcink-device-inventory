@@ -1,5 +1,5 @@
 import type { JsonRecord } from "@/type/v3";
-import { formatBytes } from "@/utils/hardwareAudit";
+import { formatBytes } from "@/utils/hardwareFacts";
 import { AppleFilled, DesktopOutlined, WindowsFilled } from "@ant-design/icons";
 import { type ReactNode } from "react";
 import { ASSET_TYPES, DEFAULT_COMPUTER_DEVICE_TYPE, STATUS_OPTIONS } from "@/pages/shared/options";
@@ -8,10 +8,10 @@ import { formatInventoryTime } from "@/pages/shared/inventoryTime";
 
 export const statusColor: Record<string, string> = {
   active: "green",
-  inactive: "default",
+  inactive: "gold",
   maintenance: "orange",
-  retired: "blue",
-  deleted: "red",
+  retired: "default",
+  deleted: "default",
 };
 
 export const statusLabel = (value: string) =>

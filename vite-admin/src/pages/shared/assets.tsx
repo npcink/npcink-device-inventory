@@ -1,6 +1,6 @@
 import { getAssets } from "@/services/v3";
 import type { Asset, AssetInput, AssetListParams } from "@/type/v3";
-import { firstText, getRecord, inferredGraphicsForFallbackDriver } from "@/utils/hardwareAudit";
+import { firstText, getRecord, inferredGraphicsForFallbackDriver } from "@/utils/hardwareFacts";
 import { assetPurchaseRecord, isComputerAsset } from "@/pages/shared/finance";
 import { assetTypeLabel, fieldText, statusLabel } from "@/pages/shared/presentation";
 

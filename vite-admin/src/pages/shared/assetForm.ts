@@ -1,5 +1,5 @@
 import type { Asset, AssetInput } from "@/type/v3";
-import { getRecord } from "@/utils/hardwareAudit";
+import { getRecord } from "@/utils/hardwareFacts";
 export type AssetFormValues = Omit<AssetInput, "metadata"> & {
   purpose?: string;
   numbers?: number;

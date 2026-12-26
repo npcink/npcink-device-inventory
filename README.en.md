@@ -2,7 +2,7 @@
 
 Npcink Device Inventory is a WordPress plugin for small-team device asset management. It tracks assets, observation snapshots, identity matching signals, and event timelines.
 
-See the [development playbook](docs/development-playbook.md) for current scope and release verification. The current source recommends Device Agent **0.4.7** and supports **0.4.6** as the minimum compatible version; these are compatibility values, not a release announcement.
+See the [development playbook](docs/development-playbook.md) for current scope and release verification. The current source recommends Device Agent **0.4.9** and supports **0.4.6** as the minimum compatible version; these are compatibility values, not a release announcement.
 
 ## Project Layout
 

@@ -1,35 +1,25 @@
 import type { Asset } from "@/type/v3";
-import { Alert, Button, Empty, Table, Tabs, Typography } from "antd";
+import { Tabs } from "antd";
 import { CustomAssetSettingsPanel } from "@/pages/assets/AssetSettingsPanel";
 import { customAssetInfo } from "@/pages/shared/assets";
-import { AutoChangeRow } from "@/pages/shared/events";
+import { ChangeWorkspace } from "@/pages/events/ChangeWorkspace";
 import { effectiveFinancialResidualValue } from "@/pages/shared/finance";
-import { fieldText, formatDateOnly, formatLedgerDate, formatMoney } from "@/pages/shared/presentation";
+import { fieldText, formatDateOnly, formatMoney } from "@/pages/shared/presentation";
 
 export interface CustomAssetDetailProps {
   asset: Asset;
   departmentOptions?: string[];
-  autoRecordRows: AutoChangeRow[];
   onUpdated: (asset: Asset) => void;
   onArchive: (asset: Asset) => void;
   readOnly?: boolean;
-  recordsLoading?: boolean;
-  recordsError?: boolean;
-  recordsTruncated?: boolean;
-  onRetryRecords?: () => void;
 }
 
 export const CustomAssetDetail = ({
   asset,
   departmentOptions,
-  autoRecordRows,
   onUpdated,
   onArchive,
   readOnly = false,
-  recordsLoading = false,
-  recordsError = false,
-  recordsTruncated = false,
-  onRetryRecords,
 }: CustomAssetDetailProps) => {
   const info = customAssetInfo(asset);
   const netValue = effectiveFinancialResidualValue(asset);
@@ -43,7 +33,7 @@ export const CustomAssetDetail = ({
 
   return (
     <Tabs
-      defaultActiveKey="info"
+      destroyOnHidden defaultActiveKey="info"
       items={[
         {
           key: "info",
@@ -97,49 +87,8 @@ export const CustomAssetDetail = ({
         },
         {
           key: "records",
-          label: "自动记录",
-          children: (
-            <>
-            {recordsError ? <Alert type="error" showIcon message="变更记录加载失败" action={<Button onClick={onRetryRecords}>重试</Button>} /> : null}
-            {recordsTruncated ? <Typography.Text type="secondary">此处展示最近 30 条记录中的自动变更；更多历史请到“变更记录”查看。</Typography.Text> : null}
-            <Typography.Text type="secondary">后台录入、导入和批量修改请在「变更记录」中查看。</Typography.Text>
-            <Table
-              loading={recordsLoading}
-              rowKey="key"
-              size="small"
-              className="npcink-v3-auto-table"
-              columns={[
-                {
-                  title: "序号",
-                  width: 72,
-                  render: (_value, _row, index) => index + 1,
-                },
-                {
-                  title: "选项",
-                  dataIndex: "option",
-                  width: 160,
-                },
-                {
-                  title: "变更前",
-                  dataIndex: "oldValue",
-                },
-                {
-                  title: "变更后",
-                  dataIndex: "newValue",
-                },
-                {
-                  title: "时间",
-                  dataIndex: "time",
-                  width: 180,
-                  render: formatLedgerDate,
-                },
-              ]}
-              dataSource={recordsError ? [] : autoRecordRows}
-              pagination={{ defaultPageSize: 10, responsive: true, hideOnSinglePage: true }}
-              locale={{ emptyText: recordsError ? null : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无自动变更记录" /> }}
-            />
-            </>
-          ),
+          label: "变更历史",
+          children: <ChangeWorkspace uuid={asset.uuid} />,
         },
         ...(!readOnly ? [{
           key: "settings",

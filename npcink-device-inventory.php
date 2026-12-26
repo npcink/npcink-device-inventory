@@ -16,7 +16,7 @@
  * Plugin Name:       Npcink Device Inventory
  * Plugin URI:        https://www.npc.ink/277900.html
  * Description:       设备资产管理插件，提供设备录入、客户端上报、后台台账和变更记录。
- * Version:           3.2.4
+ * Version:           3.2.6
  * Requires at least: 6.5
  * Requires PHP:      7.4
  * Author:            Npcink
@@ -37,7 +37,7 @@ if (!defined('WPINC')) {
  * Start at version 1.0.0 and use SemVer - https://semver.org
  * Rename this for your plugin and update it as you release new versions.
  */
-define('NPCINK_DEVICE_INVENTORY_VERSION', '3.2.4');
+define('NPCINK_DEVICE_INVENTORY_VERSION', '3.2.6');
 define('NPCINK_DEVICE_INVENTORY_MIN_AGENT_VERSION', '0.4.6');
 
 /**
@@ -123,8 +123,9 @@ function npcink_device_inventory_run()
 npcink_device_inventory_run();
 
 if (defined('WP_CLI') && WP_CLI && class_exists('WP_CLI')) {
+	require_once __DIR__ . '/includes/v3/services/class-npcink-device-inventory-query.php';
 	require_once __DIR__ . '/includes/v3/class-npcink-device-inventory-cli.php';
-	foreach (array('overview', 'collection', 'asset', 'quality', 'changes', 'hardware', 'identity', 'value') as $npcink_device_inventory_command) {
+	foreach (Npcink_Device_Inventory_Query::VIEWS as $npcink_device_inventory_command) {
 		WP_CLI::add_command('npcink inventory ' . $npcink_device_inventory_command, array('Npcink_Device_Inventory_Cli', $npcink_device_inventory_command));
 	}
 	unset($npcink_device_inventory_command);

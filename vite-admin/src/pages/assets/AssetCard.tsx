@@ -1,6 +1,6 @@
 import type { Asset } from "@/type/v3";
-import { assetHardwareContext } from "@/utils/hardwareAudit";
-import { Checkbox } from "antd";
+import { assetHardwareContext } from "@/utils/hardwareFacts";
+import { Checkbox, Tag } from "antd";
 import { cardBaseboardLabel, cardCpuLabel, cardGraphicsLabel, customAssetInfo } from "@/pages/shared/assets";
 import { assetUpdateDateText, isComputerAsset } from "@/pages/shared/finance";
 import {
@@ -12,6 +12,7 @@ import {
   highlightText,
   resolvePlatformVisual,
   statusLabel,
+  statusColor,
 } from "@/pages/shared/presentation";
 
 export interface AssetCardProps {
@@ -33,7 +34,7 @@ export const AssetCard = ({
   const title = asset.name || asset.ownerName || "未命名资产";
   const isPc = isComputerAsset(asset);
   const customInfo = !isPc ? customAssetInfo(asset) : null;
-  const baseboardLabel = cardBaseboardLabel(extracted.baseboard || extracted.deviceModel);
+  const baseboardLabel = cardBaseboardLabel(extracted.deviceModel || extracted.baseboard);
   const cpuLabel = cardCpuLabel(extracted.cpu);
   const graphicsLabel = cardGraphicsLabel(extracted.graphics, extracted.cpu);
   const platformVisual = resolvePlatformVisual(extracted.platform, extracted.cpu, extracted.deviceModel);
@@ -43,8 +44,9 @@ export const AssetCard = ({
       <button
         type="button"
         className="npcink-v3-card-open"
-        title={isPc ? fieldText(extracted.baseboard || extracted.deviceModel) : title}
+        title={isPc ? fieldText(extracted.deviceModel || extracted.baseboard) : title}
         aria-label={`查看 ${asset.assetNumber || title}`}
+        aria-description={isPc ? platformVisual.label : undefined}
         onClick={onOpen}
       />
       <Checkbox className="npcink-v3-card-check" aria-label={`选择 ${asset.assetNumber || title}`} checked={selected} onChange={onSelect} />
@@ -84,44 +86,27 @@ export const AssetCard = ({
         </div>
       ) : (
         <>
-          <div className="npcink-v3-asset-card-brand">
+          <div className="npcink-v3-card-heading">
             <PlatformMark visual={platformVisual} variant="card" />
-            <strong>{platformVisual.label}</strong>
+            <div>
+              <h3>{highlightText(title, searchKeyword)}</h3>
+              <span>{highlightText(asset.assetNumber, searchKeyword, true)}</span>
+            </div>
           </div>
-          <div className="npcink-v3-asset-card-body">
-            <h3>{highlightText(title, searchKeyword)}</h3>
-            {asset.name && asset.ownerName ? <p>{highlightText(asset.ownerName, searchKeyword)}</p> : null}
-            <p>
-              {highlightText(baseboardLabel, searchKeyword)}
-            </p>
-            <p title={fieldText(extracted.cpu)}>{highlightText(cpuLabel, searchKeyword)}</p>
-            <p title={fieldText(extracted.graphics)}>{highlightText(graphicsLabel, searchKeyword)}</p>
-            <dl>
-              <div>
-                <dt>配置：</dt>
-                <dd>{formatMemoryDiskText(summary, manualHardware)}</dd>
-              </div>
-              <div>
-                <dt>编号：</dt>
-                <dd className="npcink-v3-card-asset-number">{highlightText(asset.assetNumber, searchKeyword, true)}</dd>
-              </div>
-              <div>
-                <dt>状态：</dt>
-                <dd>{statusLabel(asset.status)}</dd>
-              </div>
-              <div>
-                <dt>类型：</dt>
-                <dd>{computerDeviceType(asset.category)}</dd>
-              </div>
-              <div>
-                <dt>部门：</dt>
-                <dd>{highlightText(asset.department, searchKeyword)}</dd>
-              </div>
-              <div>
-                <dt>采集：</dt>
-                <dd>{assetUpdateDateText(asset)}</dd>
-              </div>
-            </dl>
+          <div className="npcink-v3-card-owner">
+            {asset.name && asset.ownerName && <span>{highlightText(asset.ownerName, searchKeyword)}</span>}
+            <span>{highlightText(asset.department, searchKeyword)}</span>
+            <span>{computerDeviceType(asset.category)}</span>
+          </div>
+          <dl className="npcink-v3-card-specs">
+            <dt>{extracted.deviceModel ? "型号" : "主板"}</dt><dd>{highlightText(baseboardLabel, searchKeyword)}</dd>
+            <dt>处理器</dt><dd>{highlightText(cpuLabel, searchKeyword)}</dd>
+            <dt>内存 / 硬盘</dt><dd>{formatMemoryDiskText(summary, manualHardware)}</dd>
+            <dt>显卡</dt><dd>{highlightText(graphicsLabel, searchKeyword)}</dd>
+          </dl>
+          <div className="npcink-v3-card-foot">
+            <Tag bordered={false} color={statusColor[asset.status]}>{statusLabel(asset.status)}</Tag>
+            <span>采集 {assetUpdateDateText(asset)}</span>
           </div>
         </>
       )}

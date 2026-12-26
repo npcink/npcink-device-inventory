@@ -15,12 +15,12 @@ try {
     define: { window: "{}" },
   });
   const require = createRequire(import.meta.url);
-  const { formatInventoryTime, inventoryDay } = require(path.join(directory, "inventoryTime.cjs"));
+  const { formatInventoryTime } = require(path.join(directory, "inventoryTime.cjs"));
   const { exportAssetWorkbook, assetExportName, buildImportPreviewRows, DEFAULT_ASSET_EXPORT_FIELD_KEYS } = require(path.join(directory, "tabular.cjs"));
-  const midnight = new Date("2026-12-01T16:01:00Z");
-  assert.equal(inventoryDay(midnight, "Asia/Shanghai"), "2026-12-02");
-  assert.equal(inventoryDay(midnight, "-08:00"), "2026-12-01");
-  assert.equal(inventoryDay(midnight, "+08:00"), "2026-12-02");
+  const midnight = "2026-12-01T16:01:00Z";
+  for (const [zone, day] of [["Asia/Shanghai", "02"], ["-08:00", "01"], ["+08:00", "02"]]) {
+    assert.equal(formatInventoryTime(midnight, zone, { dateOnlyOutput: true }), `2026/12/${day}`);
+  }
   assert.equal(formatInventoryTime("2026-12-01", "Asia/Shanghai"), "2026-12-01");
   assert.match(formatInventoryTime("2026-12-03T04:01:41+00:00", "Asia/Shanghai", { labelUnzoned: true }), /12:01:41$/);
   assert.match(formatInventoryTime("2026-12-03T04:01:41Z", "+05:30"), /09:31:41$/);

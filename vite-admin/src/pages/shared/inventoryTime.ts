@@ -10,14 +10,6 @@ const siteCalendar = (date: Date, zone: string) => {
   return { instant, timeZone: offset ? "UTC" : zone || undefined };
 };
 
-// Machine-readable ledger date: do not parse a localized display label.
-export const inventoryDay = (date: Date, zone: string) => {
-  const { instant, timeZone } = siteCalendar(date, zone);
-  if (timeZone === "UTC") return instant.toISOString().slice(0, 10);
-  const parts = new Intl.DateTimeFormat("en", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(instant);
-  return ["year", "month", "day"].map(key => parts.find(part => part.type === key)?.value).join("-");
-};
-
 export const formatInventoryTime = (
   value: string | undefined,
   siteTimezone: string,

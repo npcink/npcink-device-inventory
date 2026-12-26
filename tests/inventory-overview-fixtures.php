@@ -29,17 +29,19 @@ class Inventory_Read_Db {
 	public $last_error = '';
 	public $failure = '';
 	public $queries = array();
+	public $rows = array();
 	public $coverage = array('total' => '5', 'collected' => '2', 'secret' => 'private');
 	public function prepare($sql, ...$args) {
 		$this->queries[] = $sql;
 		return $sql;
 	}
 	public function esc_like($value) { return $value; }
+	public function get_col($sql) { return array(); }
 	public function get_row($sql, $format) { return $this->failure === 'coverage' ? null : $this->coverage; }
 	public function get_var($sql) { $this->last_error = ''; return $this->failure === 'count' ? null : 0; }
 	public function get_results($sql, $format) {
 		$this->last_error = $this->failure === 'rows' ? 'private database error' : '';
-		return array();
+		return $this->rows;
 	}
 }
 function check_read($condition, $message) {
@@ -153,4 +155,36 @@ try {
 $allowed = true;
 Npcink_Device_Inventory_Cli::identity(array(), array('reviews' => true, 'since' => '1h'));
 check_read(json_decode(end(WP_CLI::$lines), true)['items'] === array() && count($wpdb->queries) === 1, 'Empty review list failed');
-echo "Inventory overview, quality, CLI bounds and read failure checks passed.\n";
+
+
+// Exercise both adapters with the same repositories and no WordPress HTTP server.
+function rest_ensure_response($value) { return $value; }
+$assistant = new Npcink_Device_Inventory_Assistant_Controller();
+$request = new class {
+	public $view;
+	public $params = array();
+	public function get_url_params() { return array('view' => $this->view); }
+	public function get_param($key) { return $this->params[$key] ?? null; }
+};
+foreach (array('overview', 'collection', 'quality', 'hardware', 'identity', 'changes', 'value', 'asset') as $view) {
+	$request->view = $view;
+	$request->params = $view === 'asset' ? array('id' => '42') : array();
+	$wpdb = new Inventory_Read_Db();
+	if ($view === 'asset') {
+		$wpdb->rows = array(array('id' => 42) + $row);
+	}
+	$remote = $assistant->read($request);
+	$queries = $wpdb->queries;
+	$wpdb->queries = array();
+	Npcink_Device_Inventory_Cli::$view($view === 'asset' ? array('42') : array(), array());
+	$local = json_decode(end(WP_CLI::$lines), true);
+	unset($local['schemaVersion'], $local['siteId'], $local['generatedAt'], $local['timezone']);
+	check_read($remote['data'] === $local && $queries === $wpdb->queries, 'Adapter mismatch: ' . $view);
+}
+$wpdb = new Inventory_Read_Db();
+check_read($assistant->read($request)->status === 400, 'Missing single asset became success');
+$request->view = 'hardware';
+$request->params = array();
+$wpdb->failure = 'rows';
+check_read($assistant->read($request)->status === 500, 'Query failure returned an empty list');
+echo "Inventory facts, bounds, adapter parity and read failures passed.\n";
