@@ -231,7 +231,7 @@ const AssetList = ({ assetScope, onScopeChange }: { assetScope: AssetScope; onSc
     {
       title: "资产编号",
       dataIndex: "assetNumber",
-      width: 170,
+      width: 105,
       render: (value: string) => <Text code>{highlightText(value, search, true)}</Text>,
     },
     {
@@ -252,11 +252,11 @@ const AssetList = ({ assetScope, onScopeChange }: { assetScope: AssetScope; onSc
         </Button>
       ),
     },
-    { title: "使用人", dataIndex: "ownerName", width: 120, render: (value) => highlightText(value, search) },
+    { title: "使用人", dataIndex: "ownerName", width: 95, render: (value) => highlightText(value, search) },
     {
       title: "部门",
       dataIndex: "department",
-      width: 140,
+      width: 126,
       render: (value) => (
         <span className="npcink-v3-table-cell-ellipsis" title={value || undefined}>
           {highlightText(value, search)}
@@ -266,7 +266,7 @@ const AssetList = ({ assetScope, onScopeChange }: { assetScope: AssetScope; onSc
     {
       title: "状态",
       dataIndex: "status",
-      width: 100,
+      width: 82,
       render: (value: string) => (
         <Tag color={statusColor[value] || "default"}>{statusLabel(value)}</Tag>
       ),
@@ -274,18 +274,18 @@ const AssetList = ({ assetScope, onScopeChange }: { assetScope: AssetScope; onSc
     {
       title: assetScope === "computer" ? "类型" : "分类",
       dataIndex: "category",
-      width: 130,
+      width: 94,
       render: (value: string, asset) => fieldText(isComputerAsset(asset) ? computerDeviceType(value) : value),
     },
     {
       title: assetScope === "computer" ? "最近采集" : "更新时间",
       dataIndex: "updatedAt",
-      width: 180,
+      width: 118,
       render: (_value, asset) => assetUpdateDateText(asset),
     },
     {
       title: "操作",
-      width: 96,
+      width: 84,
       render: (_, asset) => (
         <Button
           type="link"
@@ -360,144 +360,116 @@ const AssetList = ({ assetScope, onScopeChange }: { assetScope: AssetScope; onSc
           <Segmented<AssetScope> aria-label="资产范围" value={assetScope} options={[...ASSET_SCOPE_OPTIONS]} onChange={onScopeChange} />
           <Tag bordered={false}>共 {assetsQuery.isError || assetsQuery.isPreviousData ? "-" : pagination?.totalItems ?? "-"} 条</Tag>
         </div>
-        <div className="npcink-v3-toolbar">
-          <div className="npcink-v3-toolbar-filters">
-            <div className="npcink-v3-toolbar-search">
-              <Input
-                allowClear
-                value={searchDraft}
-                placeholder={assetScope === "other" ? "搜索编号、名称、订单号、使用人" : "搜索编号、名称、使用人、部门"}
-                onChange={(event) => updateSearchDraft(event.target.value)}
-                onPressEnter={submitSearch}
-              />
-              <Button
-                aria-label="搜索资产"
-                icon={<SearchOutlined />}
-                onClick={submitSearch}
-              />
-            </div>
-            <Select
+        <div className="npcink-v3-toolbar-actions">
+          <Space.Compact>
+            <Button
+              aria-pressed={viewMode === "card"}
+              type={viewMode === "card" ? "primary" : "default"}
+              onClick={() => setViewMode("card")}
+            >
+              卡片
+            </Button>
+            <Button
+              aria-pressed={viewMode === "table"}
+              type={viewMode === "table" ? "primary" : "default"}
+              onClick={() => setViewMode("table")}
+            >
+              列表
+            </Button>
+          </Space.Compact>
+          {assetScope === "other" ? (
+            <Button type="primary" icon={<PlusOutlined aria-hidden="true" />} onClick={openCreateModal}>
+              新增
+            </Button>
+          ) : null}
+          <Dropdown
+            trigger={["click"]}
+            menu={{
+              items: [
+                { key: "import", label: "导入表格" },
+                { key: "export", label: "导出表格" },
+              ],
+              onClick: ({ key }) => {
+                if (key === "import") {
+                  setImportModalOpen(true);
+                } else if (key === "export") {
+                  setExportModalOpen(true);
+                }
+              },
+            }}
+          >
+            <Button>更多</Button>
+          </Dropdown>
+        </div>
+        <div className={`npcink-v3-toolbar-filters${expanded ? " is-expanded" : ""}`}>
+          <div className="npcink-v3-toolbar-search">
+            <Input
               allowClear
-              placeholder={assetScope === "other" ? "设备状态" : "状态"}
-              options={STATUS_OPTIONS}
-              value={status}
-              onChange={(value) => {
-                setPage(1);
-                setStatus(value);
-              }}
-              className="npcink-v3-filter"
+              value={searchDraft}
+              placeholder={assetScope === "other" ? "搜索编号、名称、订单号、使用人" : "搜索编号、名称、使用人、部门"}
+              onChange={(event) => updateSearchDraft(event.target.value)}
+              onPressEnter={submitSearch}
             />
-            <Select allowClear showSearch placeholder="部门" className="npcink-v3-filter"
-              value={department} options={departmentSelectOptions(departmentOptions)}
-              disabled={!settingsQuery.isSuccess} onChange={(value) => { setPage(1); setDepartment(value); }} />
+            <Button
+              aria-label="搜索资产"
+              icon={<SearchOutlined />}
+              onClick={submitSearch}
+            />
+          </div>
+          <Select
+            allowClear
+            placeholder={assetScope === "other" ? "设备状态" : "状态"}
+            options={STATUS_OPTIONS}
+            value={status}
+            onChange={(value) => {
+              setPage(1);
+              setStatus(value);
+            }}
+          />
+          <Select allowClear showSearch placeholder="部门"
+            value={department} options={departmentSelectOptions(departmentOptions)}
+            disabled={!settingsQuery.isSuccess} onChange={(value) => { setPage(1); setDepartment(value); }} />
+          {expanded && (
+            <>
+              <Select
+                allowClear
+                placeholder={assetScope === "other" ? "分类" : "类型"}
+                options={assetScope === "other" ? categoryOptions : COMPUTER_DEVICE_TYPE_OPTIONS}
+                value={category}
+                onChange={(value) => { setPage(1); setCategory(value); }}
+              />
+              {assetScope === "other" ? (
+                <Select allowClear placeholder="采购平台" options={CUSTOM_PURCHASE_PLATFORM_OPTIONS}
+                  value={purchasePlatform} onChange={(value) => { setPage(1); setPurchasePlatform(value); }} />
+              ) : (
+                <Select allowClear placeholder="金额筛选" options={FINANCIAL_DATA_STATUS_OPTIONS}
+                  value={financialDataStatus} onChange={(value) => { setPage(1); setFinancialDataStatus(value); }} />
+              )}
+            </>
+          )}
+          <Space wrap>
             <Button aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
               {expanded ? "收起筛选" : "更多筛选"}{extraCount ? ` (${extraCount})` : ""}
             </Button>
             {hasFilters && <Button type="link" onClick={clearFilters}>清除筛选</Button>}
-          </div>
-          <div className="npcink-v3-toolbar-actions">
-            <Space.Compact>
-              <Button
-                type={viewMode === "card" ? "primary" : "default"}
-                onClick={() => setViewMode("card")}
-              >
-                卡片
-              </Button>
-              <Button
-                type={viewMode === "table" ? "primary" : "default"}
-                onClick={() => setViewMode("table")}
-              >
-                列表
-              </Button>
-            </Space.Compact>
-            {assetScope === "other" ? (
-              <Button type="primary" icon={<PlusOutlined aria-hidden="true" />} onClick={openCreateModal}>
-                新增
-              </Button>
-            ) : null}
-            <Dropdown
-              trigger={["click"]}
-              menu={{
-                items: [
-                  { key: "import", label: "导入表格" },
-                  { key: "export", label: "导出表格" },
-                ],
-                onClick: ({ key }) => {
-                  if (key === "import") {
-                    setImportModalOpen(true);
-                  } else if (key === "export") {
-                    setExportModalOpen(true);
-                  }
-                },
-              }}
-            >
-              <Button>更多</Button>
-            </Dropdown>
-          </div>
+          </Space>
         </div>
-        {expanded && <div className="npcink-v3-extra-filters">
-            {assetScope === "other" ? (
-              <>
-                <Select
-                  allowClear
-                  placeholder="分类"
-                  options={categoryOptions}
-                  value={category}
-                  onChange={(value) => {
-                    setPage(1);
-                    setCategory(value);
-                  }}
-                  className="npcink-v3-filter"
-                />
-                <Select
-                  allowClear
-                  placeholder="采购平台"
-                  options={CUSTOM_PURCHASE_PLATFORM_OPTIONS}
-                  value={purchasePlatform}
-                  onChange={(value) => {
-                    setPage(1);
-                    setPurchasePlatform(value);
-                  }}
-                  className="npcink-v3-filter"
-                />
-              </>
-            ) : (
-              <Select
-                allowClear
-                placeholder="类型"
-                options={COMPUTER_DEVICE_TYPE_OPTIONS}
-                value={category}
-                onChange={(value) => {
-                  setPage(1);
-                  setCategory(value);
-                }}
-                className="npcink-v3-filter"
-              />
-            )}
-            {assetScope !== "other" ? (
-              <Select
-                allowClear
-                placeholder="金额筛选"
-                options={FINANCIAL_DATA_STATUS_OPTIONS}
-                value={financialDataStatus}
-                onChange={(value) => {
-                  setPage(1);
-                  setFinancialDataStatus(value);
-                }}
-                className="npcink-v3-filter"
-              />
-            ) : null}
-        </div>}
       </div>
       {selectedCount > 0 ? (
         <div className="npcink-v3-batch-actions">
+          <Text type="secondary">已选 {selectedCount} 条</Text>
           <Space wrap>
-            <Text type="secondary">已选 {selectedCount} 条</Text>
             {viewMode === "card" && selectedCount < assets.length ? (
               <Button disabled={assetListUnavailable} onClick={() => setSelectedUuids(new Set(assets.map((asset) => asset.uuid)))}>
                 全选当前页
               </Button>
             ) : null}
+            <Button disabled={assetListUnavailable} onClick={() => setBulkModalOpen(true)}>
+              批量修改
+            </Button>
+            <Button disabled={assetListUnavailable} onClick={() => setExportModalOpen(true)}>
+              导出已选
+            </Button>
             <Button
               danger
               disabled={assetListUnavailable || selectedAssets.some((asset) => asset.status === "deleted")}
@@ -505,12 +477,6 @@ const AssetList = ({ assetScope, onScopeChange }: { assetScope: AssetScope; onSc
               onClick={() => confirmArchive()}
             >
               归档已选
-            </Button>
-            <Button disabled={assetListUnavailable} onClick={() => setBulkModalOpen(true)}>
-              批量修改
-            </Button>
-            <Button disabled={assetListUnavailable} onClick={() => setExportModalOpen(true)}>
-              导出已选
             </Button>
             <Button onClick={() => setSelectedUuids(new Set())}>取消选择</Button>
           </Space>
@@ -582,7 +548,7 @@ const AssetList = ({ assetScope, onScopeChange }: { assetScope: AssetScope; onSc
             onChange: (keys) => setSelectedUuids(new Set(keys.map(String))),
           }}
           onRow={(asset) => ({ onClick: () => setSelectedUuid(asset.uuid) })}
-          scroll={assets.length ? { x: 1200 } : undefined}
+          scroll={assets.length ? { x: 880 } : undefined}
           tableLayout="fixed"
           pagination={!pagination?.totalItems ? false : {
             current: page,

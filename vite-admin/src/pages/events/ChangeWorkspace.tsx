@@ -89,7 +89,6 @@ export const ChangeWorkspace = ({ uuid, onAdd }: { uuid?: string; onAdd?: () => 
           />
         </div>
         <div className="npcink-v3-change-filters">
-          {onAdd && <Button size="large" type="primary" onClick={onAdd}>添加记录</Button>}
           <Input.Search size="large"
             allowClear
             placeholder={uuid ? "搜索操作人、变更值或说明" : "搜索资产、字段或说明"}
@@ -99,6 +98,7 @@ export const ChangeWorkspace = ({ uuid, onAdd }: { uuid?: string; onAdd?: () => 
             }}
             className="npcink-v3-search"
           />
+          {onAdd && <Button size="large" type="primary" onClick={onAdd}>添加记录</Button>}
         </div>
       </div>
       {eventsQuery.isError ? (

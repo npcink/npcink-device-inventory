@@ -11,7 +11,7 @@ import { assetHardwareContext, firstText, formatBytes, hardwareMemoryBytes } fro
 import { ChangeWorkspace } from "@/pages/events/ChangeWorkspace";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { invalidateAssetViews } from "@/pages/shared/cache";
-import { Alert, Button, Checkbox, Collapse, Empty, Modal, Space, Table, Tabs, Tag, Typography, message } from "antd";
+import { Alert, Button, Checkbox, Collapse, Empty, Grid, Modal, Space, Table, Tabs, Tag, Typography, message } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { Fragment, useMemo, useState } from "react";
 import { AssetSettingsPanel } from "@/pages/assets/AssetSettingsPanel";
@@ -42,6 +42,7 @@ import {
   formatMoney,
   resolvePlatformVisual,
   statusLabel,
+  statusColor,
 } from "@/pages/shared/presentation";
 
 const { Text } = Typography;
@@ -193,6 +194,14 @@ const DetailDrawerContent = ({
     },
   ];
 
+  const { sm: wideDetail } = Grid.useBreakpoint();
+  const detailActions = (
+    <Space>
+      <Button type="text" onClick={() => setPanel("debug")}>技术信息</Button>
+      {!readOnly && <Button onClick={() => setPanel("edit")}>编辑资产</Button>}
+    </Space>
+  );
+
   return (
     <Modal
       title={isComputerAsset(asset) ? "电脑资产详情" : "自定义资产详情"}
@@ -227,21 +236,23 @@ const DetailDrawerContent = ({
               </Space.Compact>
             </div>
           ) : null}
-          <div className={`npcink-v3-device-hero is-${platformVisual.kind}`}>
+          <div className="npcink-v3-device-hero">
             <div className="npcink-v3-device-brand">
               <PlatformMark visual={platformVisual} variant="hero" />
               <strong>{platformVisual.label}</strong>
             </div>
             <div>
-              <h3>{asset.name || asset.ownerName || "未命名资产"}</h3>
+              <div className="npcink-v3-device-title">
+                <h3>{asset.name || asset.ownerName || "未命名资产"}</h3>
+                <code>{asset.assetNumber || "-"}</code>
+                <Tag color={statusColor[asset.status]}>{statusLabel(asset.status)}</Tag>
+              </div>
               <p>
                 {firstText(extracted.deviceModel, extracted.baseboard, formatHardwareHeroText(extracted.cpu, summary, hardwareContext.manualHardware, assetTypeLabel(asset.assetType)))}
               </p>
               <div className="npcink-v3-device-meta">
                 <span>部门：{asset.department || "-"}</span>
                 {asset.ownerName && asset.name ? <span>使用人：{asset.ownerName}</span> : null}
-                <span>状态：{statusLabel(asset.status)}</span>
-                <span>编号：{asset.assetNumber || "-"}</span>
                 <span>采集：{formatDate(asset.latestObservation?.observedAt)}</span>
               </div>
             </div>
@@ -257,11 +268,9 @@ const DetailDrawerContent = ({
               <strong>{financialResidualValue === null ? "暂无法确定" : formatMoney(financialResidualValue)}</strong>
             </div>
           </div>
+          {!wideDetail && <div style={{ textAlign: "right" }}>{detailActions}</div>}
           <Tabs
-            tabBarExtraContent={<Space>
-              <Button type="text" onClick={() => setPanel("debug")}>技术信息</Button>
-              {!readOnly && <Button onClick={() => setPanel("edit")}>编辑资产</Button>}
-            </Space>}
+            tabBarExtraContent={wideDetail ? detailActions : undefined}
             activeKey={activeTab}
             onChange={setActiveTab}
             items={[
@@ -283,11 +292,11 @@ const DetailDrawerContent = ({
                     </div>
                   ) : null}
                   <div className="npcink-v3-hardware-grid">
-                    <div className="npcink-v3-hardware-card is-primary">
+                    <div className="npcink-v3-hardware-card">
                       <span className="npcink-v3-hardware-label">CPU 型号</span>
                       <strong className="npcink-v3-hardware-value">{fieldText(extracted.cpu)}</strong>
                     </div>
-                    <div className="npcink-v3-hardware-card is-primary">
+                    <div className="npcink-v3-hardware-card">
                       <span className="npcink-v3-hardware-label">显卡型号</span>
                       <strong className="npcink-v3-hardware-value">{fieldText(extracted.graphics)}</strong>
                     </div>
@@ -299,20 +308,20 @@ const DetailDrawerContent = ({
                       <span className="npcink-v3-hardware-label">主板型号</span>
                       <strong className="npcink-v3-hardware-value">{fieldText(extracted.baseboard)}</strong>
                     </div>
-                    <div className="npcink-v3-hardware-card is-primary">
+                    <div className="npcink-v3-hardware-card">
                       <span className="npcink-v3-hardware-label">内存信息</span>
                       <strong className="npcink-v3-hardware-value">{fieldText(hardwareContext.manualHardware.memory || formatBytes(hardwareMemoryBytes(asset)))}</strong>
                     </div>
                     <div className="npcink-v3-hardware-card">
                       <span className="npcink-v3-hardware-label">显示器</span>
                       <strong className="npcink-v3-hardware-value">{fieldText(extracted.display)}</strong>
-                      <span className="npcink-v3-hardware-meta">{fieldText(extracted.displayModel)}</span>
+                      {extracted.displayModel && <span className="npcink-v3-hardware-meta">{extracted.displayModel}</span>}
                     </div>
-                    <div className="npcink-v3-hardware-card is-primary">
+                    <div className="npcink-v3-hardware-card">
                       <span className="npcink-v3-hardware-label">存储信息</span>
                       <strong className="npcink-v3-hardware-value">{fieldText(extracted.primaryDisk || hardwareContext.manualHardware.disk || formatBytes(summary.disk_bytes))}</strong>
                     </div>
-                    <div className="npcink-v3-hardware-card is-muted">
+                    <div className="npcink-v3-hardware-card">
                       <span className="npcink-v3-hardware-label">添加时间</span>
                       <strong className="npcink-v3-hardware-value">{formatLedgerDate(asset.createdAt)}</strong>
                     </div>
@@ -325,16 +334,19 @@ const DetailDrawerContent = ({
               label: "完整配置",
               children: (
                 <Space direction="vertical" size={12} className="npcink-v3-detail-stack">
-                  <Checkbox checked={showEmptyDetailFields} onChange={(event) => setShowEmptyDetailFields(event.target.checked)}>
-                    显示空字段
-                  </Checkbox>
+                  <div className="npcink-v3-spec-heading">
+                    <strong>{activeDetailSection?.label || "完整配置"}</strong>
+                    <Checkbox checked={showEmptyDetailFields} onChange={(event) => setShowEmptyDetailFields(event.target.checked)}>
+                      显示空字段
+                    </Checkbox>
+                  </div>
                   <div className="npcink-v3-spec-layout">
                     <div className="npcink-v3-spec-nav">
                       {detailSections.map((section) => (
                         <button
                           key={section.key}
                           type="button"
-                          className={section.key === activeDetailSection?.key ? "is-active" : ""}
+                          aria-pressed={section.key === activeDetailSection?.key}
                           onClick={() => setActiveDetailKey(section.key)}
                         >
                           {section.label}
@@ -345,6 +357,7 @@ const DetailDrawerContent = ({
                       rowKey="key"
                       size="small"
                       className="npcink-v3-spec-table"
+                      tableLayout="fixed"
                       rowClassName={(row) => row.groupHeader ? "npcink-v3-spec-group" : ""}
                       columns={[
                         {
@@ -356,7 +369,7 @@ const DetailDrawerContent = ({
                         {
                           title: "属性",
                           dataIndex: "attribute",
-                          width: 220,
+                          width: "32%",
                           onCell: (row) => row.groupHeader ? { colSpan: 0 } : {},
                         },
                         {
@@ -483,7 +496,7 @@ const DetailDrawerContent = ({
                   ]}
                 />
           </Modal>
-          {!readOnly && <Modal title="编辑资产" open={panel === "edit"} width={760} footer={null} onCancel={() => setPanel(null)} destroyOnHidden>
+          {!readOnly && <Modal className="npcink-v3-asset-form-modal" title="编辑资产" open={panel === "edit"} width={760} footer={null} onCancel={() => setPanel(null)} destroyOnHidden>
                 <AssetSettingsPanel
                   asset={asset}
                   departmentOptions={departmentOptions}

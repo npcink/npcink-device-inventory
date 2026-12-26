@@ -81,8 +81,7 @@ export const AssetSettingsPanel = ({ asset, departmentOptions = [], onUpdated, o
             <Form.Item label="IP 地址">
               <Input value={primaryIp} readOnly placeholder="暂无采集 IP" />
             </Form.Item>
-          </div>
-          <div className="npcink-v3-settings-grid npcink-v3-settings-grid-three">
+
             <Form.Item
               name="department"
               label={<HelpLabel label="部门" description="只能选择设置中维护的部门；未选择时会归入未分配。" />}
@@ -122,8 +121,8 @@ export const AssetSettingsPanel = ({ asset, departmentOptions = [], onUpdated, o
         </div>
 
         <div className="npcink-v3-settings-section">
-          <h4>财务参数</h4>
-          <div className="npcink-v3-settings-grid npcink-v3-settings-grid-three">
+          <h4>采购与财务</h4>
+          <div className="npcink-v3-settings-grid">
             <Form.Item name="purchasePrice" label="采购价">
               <InputNumber min={0} precision={2} className="npcink-v3-number" addonAfter="¥" />
             </Form.Item>
@@ -133,8 +132,7 @@ export const AssetSettingsPanel = ({ asset, departmentOptions = [], onUpdated, o
             <Form.Item name="financialResidualValue" label="登记净值（留空保留原值）">
               <InputNumber min={0} precision={2} className="npcink-v3-number" addonAfter="¥" />
             </Form.Item>
-          </div>
-          <div className="npcink-v3-settings-grid npcink-v3-settings-grid-three">
+
             <Form.Item
               name="orderTime"
               label="购置日期"
@@ -155,14 +153,14 @@ export const AssetSettingsPanel = ({ asset, departmentOptions = [], onUpdated, o
         </div>
 
         <div className="npcink-v3-settings-actions">
-          <Button type="primary" htmlType="submit" loading={updateMutation.isLoading}>
-            保存设置
-          </Button>
           {asset.status !== "deleted" && (
             <Button danger type="text" onClick={() => onArchive(asset)}>
               归档设备
             </Button>
           )}
+          <Button type="primary" htmlType="submit" loading={updateMutation.isLoading}>
+            保存设置
+          </Button>
         </div>
       </Form>
     </div>
@@ -337,14 +335,14 @@ export const CustomAssetSettingsPanel = ({ asset, departmentOptions = [], onUpda
 
         <div className="npcink-v3-settings-actions npcink-v3-custom-settings-actions">
           {updateMutation.isSuccess ? <span role="status">资产信息已保存</span> : null}
-          <Button type="primary" htmlType="submit" loading={updateMutation.isLoading}>
-            保存信息
-          </Button>
           {asset.status !== "deleted" && (
             <Button danger type="text" onClick={() => onArchive(asset)}>
               归档设备
             </Button>
           )}
+          <Button type="primary" htmlType="submit" loading={updateMutation.isLoading}>
+            保存信息
+          </Button>
         </div>
       </Form>
     </div>

@@ -48,7 +48,7 @@ export const AssistantTokenModal = ({ open, onClose }: { open: boolean; onClose:
       <Typography.Text>持有者可查询本站资产资料、硬件、采集与身份复核信息，以及采购价、二手市场价和登记净值。不能上传、修改或删除资产。仅授权给可信设备。</Typography.Text>
       {created && <Alert type="warning" showIcon message="只显示一次，请立即保存到本机安全凭据存储" description={<Input.Password readOnly value={created.token} onFocus={e => e.currentTarget.select()} />} />}
       {(create.isError || revoke.isError) && <Alert type="error" message="未确认操作成功，请刷新令牌列表核对后再操作。" action={<Button onClick={() => tokens.refetch()}>刷新</Button>} />}
-      <Form form={form} preserve={false} layout="inline" onFinish={v => create.mutate(v.name || "Local AI")}>
+      <Form className="npcink-v3-ai-token-form" form={form} preserve={false} layout="inline" onFinish={v => create.mutate(v.name || "Local AI")}>
         <Form.Item name="name"><Input placeholder="例如：本机 AI" maxLength={80} /></Form.Item>
         <Button type="primary" htmlType="submit" disabled={busy || !!created || !tokens.isSuccess} loading={create.isLoading}>创建只读令牌</Button>
       </Form>

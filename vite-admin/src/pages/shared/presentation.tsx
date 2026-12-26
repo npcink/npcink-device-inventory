@@ -8,10 +8,10 @@ import { formatInventoryTime } from "@/pages/shared/inventoryTime";
 
 export const statusColor: Record<string, string> = {
   active: "green",
-  inactive: "default",
+  inactive: "gold",
   maintenance: "orange",
-  retired: "blue",
-  deleted: "red",
+  retired: "default",
+  deleted: "default",
 };
 
 export const statusLabel = (value: string) =>

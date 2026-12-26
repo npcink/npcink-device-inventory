@@ -71,7 +71,7 @@ export const SettingsWorkspace = () => {
   }, [form, hasUnsavedChanges, settingsQuery.data]);
 
   return (
-    <div className="npcink-v3-section">
+    <div className="npcink-v3-section npcink-v3-settings-workspace">
       <div className="npcink-v3-section-header">
         <div>
           <Title level={3}>设置</Title>
@@ -103,26 +103,21 @@ export const SettingsWorkspace = () => {
           }}
         >
           <div className="npcink-v3-settings-section">
-            <div className="npcink-v3-settings-section-head">
-              <Title level={4}>设备接入</Title>
-              <Button disabled={!settingsQuery.isSuccess} onClick={() => setTokenModalOpen(true)}>管理上传令牌</Button>
-            </div>
+            <Title level={4}>设备接入</Title>
             <div className="npcink-v3-settings-grid">
               <Form.Item
                 name="clientUploadBaseUrl"
                 label={<HelpLabel label="外部访问地址" description="留空使用当前站点 REST 地址；反向代理、内网穿透或 HTTPS 域名不一致时再填写。" />}
-                className="npcink-v3-settings-wide"
               >
                 <Input placeholder={RestUrl} />
               </Form.Item>
             </div>
+            <Button disabled={!settingsQuery.isSuccess} onClick={() => setTokenModalOpen(true)}>管理上传令牌</Button>
           </div>
           <div className="npcink-v3-settings-section">
-            <div className="npcink-v3-settings-section-head">
-              <Title level={4}>AI 数据访问</Title>
-              <Button disabled={!settingsQuery.isSuccess} onClick={() => setAssistantTokenModalOpen(true)}>管理 AI 只读令牌</Button>
-            </div>
+            <Title level={4}>AI 数据访问</Title>
             <Text type="secondary">授权本地 AI 查询本站资产、硬件、身份复核和登记金额。此令牌不能用于设备上传。</Text>
+            <Button disabled={!settingsQuery.isSuccess} onClick={() => setAssistantTokenModalOpen(true)}>管理 AI 只读令牌</Button>
           </div>
           <div className="npcink-v3-settings-section">
             <Title level={4}>采集快照保留</Title>
@@ -150,7 +145,6 @@ export const SettingsWorkspace = () => {
               <Form.Item
                 name="departments"
                 label={<HelpLabel label="部门列表" description="未分配是系统兜底部门，不能删除；设备详情、批量修改和表格导入只能选择这里维护的部门。" />}
-                className="npcink-v3-settings-wide"
               >
                 <Select
                   mode="multiple"
@@ -162,22 +156,20 @@ export const SettingsWorkspace = () => {
                   popupMatchSelectWidth={false}
                 />
               </Form.Item>
-              <div className="npcink-v3-settings-wide npcink-v3-department-add-row">
-                <Input
-                  value={newDepartment}
-                  maxLength={80}
-                  placeholder="输入新部门名称，例如：财务部"
-                  onChange={(event) => setNewDepartment(event.target.value)}
-                  onPressEnter={(event) => {
-                    event.preventDefault();
-                    addDepartment();
-                  }}
-                />
-                <Button type="primary" icon={<PlusOutlined />} onClick={addDepartment}>
-                  添加部门
-                </Button>
-              </div>
+              <Input
+                value={newDepartment}
+                maxLength={80}
+                placeholder="输入新部门名称，例如：财务部"
+                onChange={(event) => setNewDepartment(event.target.value)}
+                onPressEnter={(event) => {
+                  event.preventDefault();
+                  addDepartment();
+                }}
+              />
             </div>
+            <Button className="npcink-v3-add-department" icon={<PlusOutlined />} onClick={addDepartment}>
+              添加部门
+            </Button>
           </div>
           <details className="npcink-v3-settings-section npcink-v3-danger-section">
             <summary>危险操作 · 卸载数据策略{deleteOnUninstall ? "（已选择删除）" : ""}</summary>
