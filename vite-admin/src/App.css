@@ -1914,3 +1914,16 @@
 
 .npcink-v3-danger-section summary { cursor: pointer; font-weight: 600; }
 .npcink-v3-danger-section[open] summary { margin-bottom: 12px; }
+
+/* WordPress forms.css overrides standalone Ant inputs, including portalled forms.
+   Keep composite controls and validation/focus borders owned by Ant Design. */
+.wp-admin :is(.npcink-v3-app, .npcink-v3-asset-form-modal, .npcink-v3-token-form, .npcink-v3-ai-token-form, .npcink-v3-manual-record-form) input.ant-input.ant-input-outlined:not(.ant-input-sm, .ant-input-lg) {
+  height: 36px;
+  min-height: 36px;
+  margin: 0;
+  border-radius: 8px;
+}
+
+.wp-admin :is(.npcink-v3-app, .npcink-v3-asset-form-modal, .npcink-v3-token-form, .npcink-v3-ai-token-form, .npcink-v3-manual-record-form) input.ant-input.ant-input-outlined:not(:focus, :hover, .ant-input-status-error, .ant-input-status-warning) {
+  border-color: #d9dee7;
+}
