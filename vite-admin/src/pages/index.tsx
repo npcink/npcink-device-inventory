@@ -1,4 +1,4 @@
-import { Tabs } from "antd";
+import { Grid, Tabs } from "antd";
 import { lazy, Suspense, useState } from "react";
 import { WORKSPACE_TAB_STORAGE_KEY } from "@/pages/shared/options";
 import { loadStoredTab, saveStoredTab } from "@/pages/shared/storage";
@@ -16,10 +16,13 @@ export const InventoryAdmin = () => {
   const [activeTab, setActiveTab] = useState<WorkspaceKey>(() =>
     loadStoredTab(WORKSPACE_TAB_STORAGE_KEY, WORKSPACE_TAB_KEYS, "assets")
   );
+  const { md } = Grid.useBreakpoint();
+  const [actionHost, setActionHost] = useState<HTMLDivElement | null>(null);
+  const headerActions = md && activeTab !== "events";
   const items = [
-    { key: "assets", label: "资产台账", children: <AssetWorkspace /> },
+    { key: "assets", label: "资产台账", children: <AssetWorkspace actionHost={md && activeTab === "assets" ? actionHost : null} /> },
     { key: "events", label: "变更记录", children: <ChangeWorkspace /> },
-    { key: "settings", label: "设置", children: <SettingsWorkspace /> },
+    { key: "settings", label: "设置", children: <SettingsWorkspace actionHost={md && activeTab === "settings" ? actionHost : null} /> },
   ];
   const openWorkspaceTab = (tab: WorkspaceKey) => {
     setActiveTab(tab);
@@ -36,6 +39,7 @@ export const InventoryAdmin = () => {
         <Tabs
           activeKey={activeTab}
           className="npcink-v3-workspace-tabs"
+          tabBarExtraContent={headerActions ? <div ref={setActionHost} /> : undefined}
           tabBarGutter={18}
           onChange={(key) => openWorkspaceTab(workspaceKey(key))}
           items={items}

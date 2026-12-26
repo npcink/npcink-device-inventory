@@ -7,6 +7,7 @@ import { RestUrl } from "@/utils/index";
 import { PlusOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Form, Input, InputNumber, Modal, Select, Switch, Typography, message } from "antd";
+import { createPortal } from "react-dom";
 import { useEffect, useState } from "react";
 import { TokenModal } from "@/pages/settings/TokenModal";
 import { AssistantTokenModal } from "@/pages/settings/AssistantTokenModal";
@@ -18,7 +19,7 @@ import {
 
 const { Text, Title } = Typography;
 
-export const SettingsWorkspace = () => {
+export const SettingsWorkspace = ({ actionHost }: { actionHost: HTMLDivElement | null }) => {
   const [form] = Form.useForm<InventorySettings>();
   const selectedDepartments = Form.useWatch("departments", form);
   const deleteOnUninstall = Form.useWatch("deleteDataOnUninstall", form);
@@ -70,14 +71,19 @@ export const SettingsWorkspace = () => {
     }
   }, [form, hasUnsavedChanges, settingsQuery.data]);
 
+  const save = (
+    <div className="npcink-v3-settings-save">
+      {hasUnsavedChanges && <Text role="status" type="warning">有未保存的更改</Text>}
+      <Button type="primary" disabled={!hasUnsavedChanges || !settingsQuery.isSuccess}
+        loading={settingsMutation.isLoading} onClick={() => form.submit()}>
+        保存设置
+      </Button>
+    </div>
+  );
+
   return (
     <div className="npcink-v3-section npcink-v3-settings-workspace">
-      <div className="npcink-v3-section-header">
-        <div>
-          <Title level={3}>设置</Title>
-          <Text type="secondary">管理设备上传、AI 访问、部门与数据保留。</Text>
-        </div>
-      </div>
+      {actionHost ? createPortal(save, actionHost) : save}
       {settingsQuery.isError ? (
         <Alert
           type="error"
@@ -95,7 +101,7 @@ export const SettingsWorkspace = () => {
           layout="vertical"
           onValuesChange={() => setHasUnsavedChanges(true)}
           onFinish={(values) => {
-            if (!settingsQuery.data || settingsQuery.isError || settingsMutation.isLoading) return;
+            if (!hasUnsavedChanges || !settingsQuery.data || settingsQuery.isError || settingsMutation.isLoading) return;
             settingsMutation.mutate({
               ...values,
               departments: normalizeDepartmentList(values.departments),
@@ -185,12 +191,6 @@ export const SettingsWorkspace = () => {
               </div>
             </div>
           </details>
-          <div className="npcink-v3-settings-actions">
-            {hasUnsavedChanges ? <Text type="warning">有未保存的更改</Text> : null}
-            <Button type="primary" htmlType="submit" disabled={settingsQuery.isError || settingsQuery.isLoading} loading={settingsMutation.isLoading}>
-              保存设置
-            </Button>
-          </div>
         </Form>
       </div>
       <div className="npcink-v3-data-tools">

@@ -30,7 +30,7 @@ export const ChangeWorkspace = ({ uuid, onAdd }: { uuid?: string; onAdd?: () => 
   const columns: ColumnsType<AssetEvent> = [
     {
       title: "序号",
-      width: 64,
+      width: 58,
       render: (_value, _event, index) => {
         const total = pagination?.totalItems || 0;
         return total ? total - ((page - 1) * pageSize + index) : index + 1;
@@ -69,7 +69,7 @@ export const ChangeWorkspace = ({ uuid, onAdd }: { uuid?: string; onAdd?: () => 
     {
       title: "日期",
       dataIndex: "createdAt",
-      width: 190,
+      width: 170,
       render: formatLedgerDate,
     },
   ];
@@ -112,7 +112,7 @@ export const ChangeWorkspace = ({ uuid, onAdd }: { uuid?: string; onAdd?: () => 
       ) : null}
       <Table
         rowKey="id"
-        size="middle"
+        size="small"
         className="npcink-v3-change-table"
         columns={columns}
         dataSource={eventsQuery.isError ? [] : events}

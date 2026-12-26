@@ -35,6 +35,7 @@ export const AssetCard = ({
   const isPc = isComputerAsset(asset);
   const customInfo = !isPc ? customAssetInfo(asset) : null;
   const baseboardLabel = cardBaseboardLabel(extracted.deviceModel || extracted.baseboard);
+  const sameModel = extracted.deviceModel && asset.name?.trim() === extracted.deviceModel.trim();
   const cpuLabel = cardCpuLabel(extracted.cpu);
   const graphicsLabel = cardGraphicsLabel(extracted.graphics, extracted.cpu);
   const platformVisual = resolvePlatformVisual(extracted.platform, extracted.cpu, extracted.deviceModel);
@@ -44,7 +45,7 @@ export const AssetCard = ({
       <button
         type="button"
         className="npcink-v3-card-open"
-        title={isPc ? fieldText(extracted.deviceModel || extracted.baseboard) : title}
+        title={customInfo?.title || [title, asset.assetNumber, !sameModel && fieldText(extracted.deviceModel || extracted.baseboard)].filter(Boolean).join(" · ")}
         aria-label={`查看 ${asset.assetNumber || title}`}
         aria-description={isPc ? platformVisual.label : undefined}
         onClick={onOpen}
@@ -99,9 +100,11 @@ export const AssetCard = ({
             <span>{computerDeviceType(asset.category)}</span>
           </div>
           <dl className="npcink-v3-card-specs">
-            <dt>{extracted.deviceModel ? "型号" : "主板"}</dt><dd>{highlightText(baseboardLabel, searchKeyword)}</dd>
+            {!sameModel && (
+              <><dt>{extracted.deviceModel ? "型号" : "主板"}</dt><dd>{highlightText(baseboardLabel, searchKeyword)}</dd></>
+            )}
             <dt>处理器</dt><dd>{highlightText(cpuLabel, searchKeyword)}</dd>
-            <dt>内存 / 硬盘</dt><dd>{formatMemoryDiskText(summary, manualHardware)}</dd>
+            <dt>内存 / 硬盘</dt><dd className="npcink-v3-capacity">{formatMemoryDiskText(summary, manualHardware)}</dd>
             <dt>显卡</dt><dd>{highlightText(graphicsLabel, searchKeyword)}</dd>
           </dl>
           <div className="npcink-v3-card-foot">

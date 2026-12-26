@@ -41,6 +41,9 @@ function wordpressReact(): Plugin {
       this.emitFile({ type: "asset", fileName: "index.js", source: `import ${JSON.stringify(`./${entry.fileName}`)};\n` });
       for (const chunk of Object.values(bundle)) {
         if (chunk.type !== "chunk") continue;
+        if (chunk.code.includes("index.css")) {
+          this.error(`Only WordPress should load index.css, found a reference in ${chunk.fileName}`);
+        }
         for (const id of Object.keys(chunk.modules)) {
           if (/[/\\]node_modules[/\\](react|react-dom)[/\\]/.test(id)) {
             this.error(`Production must use WordPress React, found bundled module: ${id}`);
@@ -60,6 +63,9 @@ export default defineConfig(({ mode }) => {
     ...(isProd ? { oxc: { jsx: { pragma: "window.React.createElement", pragmaFrag: "window.React.Fragment" } } } : {}),
     build: {
       manifest: true,
+      // WordPress versions the single stylesheet. Lazy imports must not preload
+      // a second, unversioned copy that can override it from an older cache.
+      cssCodeSplit: false,
       rollupOptions: {
         output: {
           // 指定 chunk 文件名（含导出的代码）
@@ -67,7 +73,7 @@ export default defineConfig(({ mode }) => {
           // 指定静态资源文件名（不含导出的代码）
           //assetFileNames: 'assets/[name].[ext]',
           entryFileNames: isProd ? "admin-[hash].js" : "index.js",
-          assetFileNames: "[name][extname]",
+          assetFileNames: (asset) => asset.names.includes("style.css") ? "index.css" : "[name][extname]",
           chunkFileNames: "[name]-[hash].js",
         },
       },

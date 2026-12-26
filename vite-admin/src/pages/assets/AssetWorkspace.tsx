@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { lazy } from "react";
 import { DeferredPanel } from "@/components/DeferredPanel";
 import { archiveAsset, batchAssets, createAsset, getAssets, getSettings } from "@/services/v3";
@@ -55,12 +56,12 @@ const DetailDrawer = lazy(() => import("@/pages/assets/DetailDrawer").then((modu
 
 const AssetImportModal = lazy(() => import("./AssetImportModal").then((module) => ({ default: module.AssetImportModal })));
 
-export const AssetWorkspace = () => {
+export const AssetWorkspace = ({ actionHost }: { actionHost: HTMLDivElement | null }) => {
   const [scope, setScope] = useState<AssetScope>("computer");
-  return <AssetList key={scope} assetScope={scope} onScopeChange={setScope} />;
+  return <AssetList actionHost={actionHost} key={scope} assetScope={scope} onScopeChange={setScope} />;
 };
 
-const AssetList = ({ assetScope, onScopeChange }: { assetScope: AssetScope; onScopeChange: (scope: AssetScope) => void }) => {
+const AssetList = ({ actionHost, assetScope, onScopeChange }: { actionHost: HTMLDivElement | null; assetScope: AssetScope; onScopeChange: (scope: AssetScope) => void }) => {
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [importResult, setImportResult] = useState<{ created: number; updated: number }>();
   const queryClient = useQueryClient();
@@ -342,6 +343,79 @@ const AssetList = ({ assetScope, onScopeChange }: { assetScope: AssetScope; onSc
     setPageSize(nextPagination.pageSize || 20);
   };
 
+  const canSelectPage = viewMode === "card" && selectedCount < assets.length;
+  const selectPage = () => setSelectedUuids(new Set(assets.map((asset) => asset.uuid)));
+  const batchActions = [
+    ...(canSelectPage ? [{ key: "page", label: "全选本页", onClick: selectPage }] : []),
+    { key: "edit", label: "批量修改", onClick: () => setBulkModalOpen(true) },
+    { key: "export", label: "导出已选", onClick: () => setExportModalOpen(true) },
+  ];
+  const archiveAction = {
+    key: "archive",
+    label: "归档已选",
+    danger: true,
+    disabled: assetListUnavailable || batchArchiveMutation.isLoading || selectedAssets.some((asset) => asset.status === "deleted"),
+    onClick: () => confirmArchive(),
+  };
+  const actions = selectedCount ? (
+    <div className="npcink-v3-toolbar-actions is-batch">
+      <Text role="status">已选 {selectedCount} 条</Text>
+      {actionHost && batchActions.map(({ key, label, onClick }) => (
+        <Button key={key} disabled={assetListUnavailable} onClick={onClick}>{label}</Button>
+      ))}
+      <Dropdown
+        trigger={["click"]}
+        disabled={assetListUnavailable}
+        menu={{ items: actionHost ? [archiveAction] : [...batchActions, { type: "divider" }, archiveAction] }}
+      >
+        <Button loading={batchArchiveMutation.isLoading}>{actionHost ? "更多" : "批量操作"}</Button>
+      </Dropdown>
+      <Button onClick={() => setSelectedUuids(new Set())}>取消选择</Button>
+    </div>
+  ) : (
+    <div className="npcink-v3-toolbar-actions">
+      <Space.Compact>
+        <Button
+          aria-pressed={viewMode === "card"}
+          type={viewMode === "card" ? "primary" : "default"}
+          onClick={() => setViewMode("card")}
+        >
+          卡片
+        </Button>
+        <Button
+          aria-pressed={viewMode === "table"}
+          type={viewMode === "table" ? "primary" : "default"}
+          onClick={() => setViewMode("table")}
+        >
+          列表
+        </Button>
+      </Space.Compact>
+      {assetScope === "other" ? (
+        <Button type="primary" icon={<PlusOutlined aria-hidden="true" />} onClick={openCreateModal}>
+          新增
+        </Button>
+      ) : null}
+      <Dropdown
+        trigger={["click"]}
+        menu={{
+          items: [
+            { key: "import", label: "导入表格" },
+            { key: "export", label: "导出表格" },
+          ],
+          onClick: ({ key }) => {
+            if (key === "import") {
+              setImportModalOpen(true);
+            } else if (key === "export") {
+              setExportModalOpen(true);
+            }
+          },
+        }}
+      >
+        <Button>更多</Button>
+      </Dropdown>
+    </div>
+  );
+
   return (
     <div className="npcink-v3-section">
       {hasFilters && importResult && (importResult.created || importResult.updated) > 0 && importResult !== dismissedImport ? (
@@ -360,48 +434,8 @@ const AssetList = ({ assetScope, onScopeChange }: { assetScope: AssetScope; onSc
           <Segmented<AssetScope> aria-label="资产范围" value={assetScope} options={[...ASSET_SCOPE_OPTIONS]} onChange={onScopeChange} />
           <Tag bordered={false}>共 {assetsQuery.isError || assetsQuery.isPreviousData ? "-" : pagination?.totalItems ?? "-"} 条</Tag>
         </div>
-        <div className="npcink-v3-toolbar-actions">
-          <Space.Compact>
-            <Button
-              aria-pressed={viewMode === "card"}
-              type={viewMode === "card" ? "primary" : "default"}
-              onClick={() => setViewMode("card")}
-            >
-              卡片
-            </Button>
-            <Button
-              aria-pressed={viewMode === "table"}
-              type={viewMode === "table" ? "primary" : "default"}
-              onClick={() => setViewMode("table")}
-            >
-              列表
-            </Button>
-          </Space.Compact>
-          {assetScope === "other" ? (
-            <Button type="primary" icon={<PlusOutlined aria-hidden="true" />} onClick={openCreateModal}>
-              新增
-            </Button>
-          ) : null}
-          <Dropdown
-            trigger={["click"]}
-            menu={{
-              items: [
-                { key: "import", label: "导入表格" },
-                { key: "export", label: "导出表格" },
-              ],
-              onClick: ({ key }) => {
-                if (key === "import") {
-                  setImportModalOpen(true);
-                } else if (key === "export") {
-                  setExportModalOpen(true);
-                }
-              },
-            }}
-          >
-            <Button>更多</Button>
-          </Dropdown>
-        </div>
-        <div className={`npcink-v3-toolbar-filters${expanded ? " is-expanded" : ""}`}>
+        {actionHost ? createPortal(actions, actionHost) : actions}
+        <div className="npcink-v3-toolbar-filters">
           <div className="npcink-v3-toolbar-search">
             <Input
               allowClear
@@ -429,24 +463,6 @@ const AssetList = ({ assetScope, onScopeChange }: { assetScope: AssetScope; onSc
           <Select allowClear showSearch placeholder="部门"
             value={department} options={departmentSelectOptions(departmentOptions)}
             disabled={!settingsQuery.isSuccess} onChange={(value) => { setPage(1); setDepartment(value); }} />
-          {expanded && (
-            <>
-              <Select
-                allowClear
-                placeholder={assetScope === "other" ? "分类" : "类型"}
-                options={assetScope === "other" ? categoryOptions : COMPUTER_DEVICE_TYPE_OPTIONS}
-                value={category}
-                onChange={(value) => { setPage(1); setCategory(value); }}
-              />
-              {assetScope === "other" ? (
-                <Select allowClear placeholder="采购平台" options={CUSTOM_PURCHASE_PLATFORM_OPTIONS}
-                  value={purchasePlatform} onChange={(value) => { setPage(1); setPurchasePlatform(value); }} />
-              ) : (
-                <Select allowClear placeholder="金额筛选" options={FINANCIAL_DATA_STATUS_OPTIONS}
-                  value={financialDataStatus} onChange={(value) => { setPage(1); setFinancialDataStatus(value); }} />
-              )}
-            </>
-          )}
           <Space wrap>
             <Button aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
               {expanded ? "收起筛选" : "更多筛选"}{extraCount ? ` (${extraCount})` : ""}
@@ -454,35 +470,25 @@ const AssetList = ({ assetScope, onScopeChange }: { assetScope: AssetScope; onSc
             {hasFilters && <Button type="link" onClick={clearFilters}>清除筛选</Button>}
           </Space>
         </div>
+        {expanded && (
+          <div className="npcink-v3-extra-filters">
+            <Select
+              allowClear
+              placeholder={assetScope === "other" ? "分类" : "类型"}
+              options={assetScope === "other" ? categoryOptions : COMPUTER_DEVICE_TYPE_OPTIONS}
+              value={category}
+              onChange={(value) => { setPage(1); setCategory(value); }}
+            />
+            {assetScope === "other" ? (
+              <Select allowClear placeholder="采购平台" options={CUSTOM_PURCHASE_PLATFORM_OPTIONS}
+                value={purchasePlatform} onChange={(value) => { setPage(1); setPurchasePlatform(value); }} />
+            ) : (
+              <Select allowClear placeholder="金额筛选" options={FINANCIAL_DATA_STATUS_OPTIONS}
+                value={financialDataStatus} onChange={(value) => { setPage(1); setFinancialDataStatus(value); }} />
+            )}
+          </div>
+        )}
       </div>
-      {selectedCount > 0 ? (
-        <div className="npcink-v3-batch-actions">
-          <Text type="secondary">已选 {selectedCount} 条</Text>
-          <Space wrap>
-            {viewMode === "card" && selectedCount < assets.length ? (
-              <Button disabled={assetListUnavailable} onClick={() => setSelectedUuids(new Set(assets.map((asset) => asset.uuid)))}>
-                全选当前页
-              </Button>
-            ) : null}
-            <Button disabled={assetListUnavailable} onClick={() => setBulkModalOpen(true)}>
-              批量修改
-            </Button>
-            <Button disabled={assetListUnavailable} onClick={() => setExportModalOpen(true)}>
-              导出已选
-            </Button>
-            <Button
-              danger
-              disabled={assetListUnavailable || selectedAssets.some((asset) => asset.status === "deleted")}
-              loading={batchArchiveMutation.isLoading}
-              onClick={() => confirmArchive()}
-            >
-              归档已选
-            </Button>
-            <Button onClick={() => setSelectedUuids(new Set())}>取消选择</Button>
-          </Space>
-        </div>
-      ) : null}
-
       {assetsQuery.isError ? (
         <Alert
           type="error"
