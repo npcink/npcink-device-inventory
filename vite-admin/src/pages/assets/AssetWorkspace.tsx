@@ -500,7 +500,7 @@ const AssetList = ({ assetScope, onScopeChange }: { assetScope: AssetScope; onSc
             ) : null}
             <Button
               danger
-              disabled={assetListUnavailable}
+              disabled={assetListUnavailable || selectedAssets.some((asset) => asset.status === "deleted")}
               loading={batchArchiveMutation.isLoading}
               onClick={() => confirmArchive()}
             >

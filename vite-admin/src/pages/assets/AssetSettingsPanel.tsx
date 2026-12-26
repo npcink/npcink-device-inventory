@@ -22,6 +22,7 @@ import {
   COMPUTER_DEVICE_TYPE_OPTIONS,
   DEFAULT_CUSTOM_CATEGORIES,
   EDITABLE_STATUS_OPTIONS,
+  STATUS_OPTIONS,
 } from "@/pages/shared/options";
 import { computerDeviceType, formatDateInput } from "@/pages/shared/presentation";
 
@@ -107,7 +108,7 @@ export const AssetSettingsPanel = ({ asset, departmentOptions = [], onUpdated, o
               name="status"
               label={<HelpLabel label="状态" description="选择报废后，将保留采购价，并把二手市场价和账面净值调整为 0。" />}
             >
-              <Select options={EDITABLE_STATUS_OPTIONS} />
+              <Select options={asset.status === "deleted" ? STATUS_OPTIONS : EDITABLE_STATUS_OPTIONS} />
             </Form.Item>
             <Form.Item name="category" label="设备类型">
               <Select
@@ -157,9 +158,11 @@ export const AssetSettingsPanel = ({ asset, departmentOptions = [], onUpdated, o
           <Button type="primary" htmlType="submit" loading={updateMutation.isLoading}>
             保存设置
           </Button>
-          <Button danger type="text" onClick={() => onArchive(asset)}>
-            归档设备
-          </Button>
+          {asset.status !== "deleted" && (
+            <Button danger type="text" onClick={() => onArchive(asset)}>
+              归档设备
+            </Button>
+          )}
         </div>
       </Form>
     </div>
@@ -250,7 +253,7 @@ export const CustomAssetSettingsPanel = ({ asset, departmentOptions = [], onUpda
               name="status"
               label={<HelpLabel label="当前状态" description="选择报废后，将保留采购价，并把二手市场价和账面净值调整为 0。" />}
             >
-              <Select options={EDITABLE_STATUS_OPTIONS} />
+              <Select options={asset.status === "deleted" ? STATUS_OPTIONS : EDITABLE_STATUS_OPTIONS} />
             </Form.Item>
             <Form.Item name="ownerName" label="使用人 / 责任人">
               <Input placeholder="姓名或工号" />
@@ -337,9 +340,11 @@ export const CustomAssetSettingsPanel = ({ asset, departmentOptions = [], onUpda
           <Button type="primary" htmlType="submit" loading={updateMutation.isLoading}>
             保存信息
           </Button>
-          <Button danger type="text" onClick={() => onArchive(asset)}>
-            归档设备
-          </Button>
+          {asset.status !== "deleted" && (
+            <Button danger type="text" onClick={() => onArchive(asset)}>
+              归档设备
+            </Button>
+          )}
         </div>
       </Form>
     </div>
