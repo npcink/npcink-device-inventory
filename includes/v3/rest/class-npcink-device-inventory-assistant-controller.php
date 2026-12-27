@@ -39,6 +39,9 @@ class Npcink_Device_Inventory_Assistant_Controller
 	{
 		$view = $request->get_url_params()['view'];
 		$allowed = array('limit', 'after', 'through', 'compare', 'history', 'simulate', 'reviews', 'review', 'since', 'before');
+		if (array_diff(array_keys($request->get_query_params()), array_merge($allowed, array('id', 'rest_route')))) {
+			return Npcink_Device_Inventory_V3_Response::error('invalid_parameter', 'Unknown inventory parameter.', 400);
+		}
 		$options = array();
 		foreach ($allowed as $key) {
 			$value = $request->get_param($key);

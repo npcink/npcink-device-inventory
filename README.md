@@ -15,7 +15,20 @@ Npcink Device Inventory 是一个 WordPress 设备资产管理插件，用于小
 当前工作区按单用户范围移除了旧迁移链、旧字段别名和旧导入形态，见
 [ADR-017](docs/decisions/ADR-017-remove-historical-compatibility.md)。
 
-## 只读巡检（WP-CLI）
+## 本地 AI 只读查询（开发版，Node 22+）
+
+管理员在设备盘点设置中创建 **AI 只读令牌**，不是上传令牌。macOS 上由管理员手动执行 `node bin/npcink-inventory.mjs login`，依次输入 HTTPS 站点和令牌（均隐藏输入），保存后用 `status` 核对站点及连通性。不要将令牌发给 AI。
+
+```sh
+node bin/npcink-inventory.mjs status
+node bin/npcink-inventory.mjs overview
+node bin/npcink-inventory.mjs identity --reviews --since=1h
+node bin/npcink-inventory.mjs collection --all  # 仅获准全站查询时
+```
+
+`logout` 仅删除本机条目，撤权请在站点停用令牌。钥匙串避免明文配置，不隔离拥有同用户完整 Shell 权限的程序。其他系统或测试环境可同时提供 `NPCINK_INVENTORY_URL`、`NPCINK_INVENTORY_TOKEN`，不会与钥匙串混用。详见[巡检边界](docs/inventory-cli-review.md)。
+
+## 服务器只读巡检（WP-CLI）
 
 在启用插件的 WordPress 根目录执行。以下 `admin` 和 `42` 分别替换为当前站点的管理员登录名、上一步查到的数字资产 ID。多站点加 `--url=<目标站点>`。
 

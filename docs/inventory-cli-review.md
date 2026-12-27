@@ -46,7 +46,7 @@ wp npcink inventory overview --user=admin
 
 电脑详情的设备概览、完整配置和变更历史分别用于核对摘要、明细与事件。技术信息按需读取身份与历史快照；编辑资产可恢复归档状态。人工操作含管理员复核；采集 / 导入 / 系统含三种自动来源。单机与全站都在分页前筛选。手工添加记录不等于已采集，复核仍由管理员在预检页完成。
 
-开发版远程只读入口：仅在获准并已安全配置 `NPCINK_INVENTORY_URL`（HTTPS）及 `NPCINK_INVENTORY_TOKEN` 的本机使用 `node bin/npcink-inventory.mjs overview`。不把密钥放进参数、日志或聊天。远端结果将业务对象放在 `data`，WP-CLI 将其字段置于顶层；同一查询服务，独立授权。财务、全站模拟及人工确认遵守上文范围。当前部署未验证。
+开发版远程只读入口：仅在获准且已由管理员[配置单站授权](../README.md)的本机使用 `node bin/npcink-inventory.mjs overview`。不把密钥放进参数、日志或聊天。远端结果将业务对象放在 `data`，WP-CLI 将其字段置于顶层；同一查询服务，独立授权。财务、全站模拟及人工确认遵守上文范围。资产列表 `--all` 沿首页上界自动续查，`pages` 为实际页数，`generatedAt` 为首页时间，不是事务快照。复核列表继续用 `--before`。当前部署未验证。
 
 <details>
 <summary>旧阶段记录（以下脚本、页面和阈值不是当前操作指引）</summary>

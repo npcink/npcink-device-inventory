@@ -163,6 +163,7 @@ $assistant = new Npcink_Device_Inventory_Assistant_Controller();
 $request = new class {
 	public $view;
 	public $params = array();
+	public function get_query_params() { return $this->params; }
 	public function get_url_params() { return array('view' => $this->view); }
 	public function get_param($key) { return $this->params[$key] ?? null; }
 };
@@ -184,6 +185,8 @@ foreach (array('overview', 'collection', 'quality', 'hardware', 'identity', 'cha
 $wpdb = new Inventory_Read_Db();
 check_read($assistant->read($request)->status === 400, 'Missing single asset became success');
 $request->view = 'hardware';
+$request->params = array('limti' => '1');
+check_read($assistant->read($request)->status === 400, 'Unknown filter silently expanded query');
 $request->params = array();
 $wpdb->failure = 'rows';
 check_read($assistant->read($request)->status === 500, 'Query failure returned an empty list');
