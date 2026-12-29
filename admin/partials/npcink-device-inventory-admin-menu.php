@@ -94,6 +94,8 @@ if (!class_exists('Npcink_Device_Inventory_Admin_Menu')) {
 	                'npcinkDeviceInventoryData',
 	                array(
 	                    'site' => home_url(),
+	                    'cli_sha256' => is_readable($plugin_path . 'bin/npcink-inventory.mjs') ? hash_file('sha256', $plugin_path . 'bin/npcink-inventory.mjs') : '',
+	                    'cli_url' => esc_url_raw($plugin_url . 'bin/npcink-inventory.mjs?ver=' . $ver),
 	                    'rest_url' => esc_url_raw(rest_url('npcink-device-inventory/v1')),
 	                    'rest_nonce' => wp_create_nonce('wp_rest'),
 	                    'ajax_url' => esc_url_raw(admin_url('admin-ajax.php')),

@@ -17,6 +17,7 @@ const entries = execFileSync("unzip", ["-Z1", zipPath], { encoding: "utf8" })
   .filter(Boolean);
 
 const requiredEntries = [
+  `${slug}/bin/npcink-inventory.mjs`,
   `${slug}/npcink-device-inventory.php`,
   `${slug}/includes/v3/class-npcink-device-inventory-v3-rest.php`,
   `${slug}/includes/v3/class-npcink-device-inventory-cli.php`,

@@ -1404,6 +1404,14 @@
 }
 
 .npcink-v3-token-form { margin: 18px 0; }
+.npcink-v3-agent-setup { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.npcink-v3-agent-setup > span { flex: 1 1 280px; }
+.npcink-v3-cli-guide { overflow-wrap: anywhere; line-height: 1.65; }
+.npcink-v3-cli-guide summary { cursor: pointer; color: #155eb0; font-weight: 600; }
+.npcink-v3-cli-guide ol { margin: 12px 0 12px 20px; }
+.npcink-v3-cli-guide li { margin-bottom: 10px; }
+.npcink-v3-cli-guide li > div { margin: 4px 0; }
+.npcink-v3-cli-guide code { white-space: normal; }
 .npcink-v3-ai-token-form { gap: 10px; }
 .npcink-v3-ai-token-form .ant-form-item:first-child { flex: 1 1 220px; }
 

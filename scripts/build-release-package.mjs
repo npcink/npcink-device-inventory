@@ -18,6 +18,7 @@ const submissionManifest = path.join(submissionDir, "package-manifest.json");
 const shouldBuildSubmissionPackage = process.argv.includes("--submission");
 
 const rootFiles = [
+  "bin/npcink-inventory.mjs",
   "index.php",
   "npcink-device-inventory.php",
   "uninstall.php",

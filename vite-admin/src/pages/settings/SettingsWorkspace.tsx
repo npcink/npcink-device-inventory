@@ -122,8 +122,8 @@ export const SettingsWorkspace = ({ actionHost }: { actionHost: HTMLDivElement |
           </div>
           <div className="npcink-v3-settings-section">
             <Title level={4}>AI 数据访问</Title>
-            <Text type="secondary">授权本地 AI 查询本站资产、硬件、身份复核和登记金额。此令牌不能用于设备上传。</Text>
-            <Button disabled={!settingsQuery.isSuccess} onClick={() => setAssistantTokenModalOpen(true)}>管理 AI 只读令牌</Button>
+            <Text type="secondary">把接入指令发给本地 AI，由它准备 CLI。你只需在本机授权，无需提供服务器账号。</Text>
+            <Button disabled={!settingsQuery.isSuccess} onClick={() => setAssistantTokenModalOpen(true)}>连接 AI 与管理令牌</Button>
           </div>
           <div className="npcink-v3-settings-section">
             <Title level={4}>采集快照保留</Title>

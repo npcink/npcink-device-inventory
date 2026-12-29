@@ -6,6 +6,8 @@ type InitialAssetsPayload = {
 
 type DataLocal = {
   site?: string;
+  cli_url?: string;
+  cli_sha256?: string;
   rest_url?: string;
   rest_nonce?: string;
   ajax_url?: string;
@@ -22,6 +24,8 @@ const getLocalizedData = (): DataLocal => {
 
 const localizedData = getLocalizedData();
 
+export const CliSha256 = localizedData.cli_sha256 || "";
+export const CliUrl = localizedData.cli_url || "";
 export const Site = localizedData.site || "";
 export const RestUrl = localizedData.rest_url || (Site ? `${Site}/wp-json/npcink-device-inventory/v1` : "/wp-json/npcink-device-inventory/v1");
 export const RestNonce = localizedData.rest_nonce || "";
