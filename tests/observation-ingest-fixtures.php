@@ -546,7 +546,7 @@ $bad_type = npcink_ingest_payload();
 $bad_type['observation']['asset']['summary']['memory_bytes'] = '16 GB';
 npcink_ingest_assert($service->ingest($bad_type)->code === 'invalid_observation_field', 'summary units and field types must be checked');
 // Use the real server calculator with synthetic cross-version observations.
-function npcink_cross_version($old, $new, $expected, $scenario, $registered = true, $duplicate = false)
+function npcink_cross_version($old, $new, $expected, $scenario, $registered = true, $additional_snapshots = array())
 {
 	global $wpdb;
 	$wpdb = new Npcink_Ingest_Transaction_Fake_Wpdb();
@@ -555,8 +555,12 @@ function npcink_cross_version($old, $new, $expected, $scenario, $registered = tr
 	$owner['latest_observation_id'] = 1;
 	$assets = new Npcink_Device_Inventory_Asset_Repository(array(11 => $owner));
 	$assets->snapshots[] = array('id' => 11, 'hardware_json' => json_encode($old));
-	if ($duplicate) {
-		$assets->snapshots[] = array('id' => 12, 'hardware_json' => json_encode($old));
+	foreach ($additional_snapshots as $index => $snapshot) {
+		$assets->snapshots[] = array('id' => 12 + $index, 'hardware_json' => json_encode($snapshot));
+	}
+	if ($additional_snapshots && !$registered) {
+		$candidates = $calculator->candidates($assets, array($new));
+		npcink_ingest_assert(array_column($candidates[0], 'assetId') === array(11, 12), 'Both legacy candidates must be visible: ' . $scenario);
 	}
 	$claims = new Npcink_Device_Inventory_Identity_Repository();
 	if ($registered) {
@@ -575,7 +579,7 @@ function npcink_cross_version($old, $new, $expected, $scenario, $registered = tr
 	if (is_wp_error($result)) {
 		npcink_ingest_assert(!$claims->claimed_asset_ids && !$observations->created_asset_ids && count($assets->assets) === 1, 'Review must not write: ' . $scenario);
 	} elseif ($expected === 'matched') {
-		npcink_ingest_assert($observations->created_asset_ids === array(11), 'Wrong asset: ' . $scenario);
+		npcink_ingest_assert($observations->created_asset_ids === array(11) && $claims->claimed_asset_ids === array(11) && count($assets->assets) === 1, 'Wrong asset: ' . $scenario);
 	}
 }
 $board = array('baseboard' => array('manufacturer' => 'Example', 'product' => 'Alpha', 'serial' => 'TEST-123'));
@@ -588,7 +592,7 @@ $review = 'identity_evidence_conflict';
 npcink_cross_version($old, $old, 'matched', 'version alone');
 npcink_cross_version($old, $changed, 'matched', 'vendor text drift, registered board and PCI');
 npcink_cross_version($old, $changed, $review, 'no verified previous owner', false);
-npcink_cross_version($old, $changed, $review, 'multiple candidates', true, true);
+npcink_cross_version($old, $changed, $review, 'multiple candidates', true, array($old));
 npcink_cross_version($board, $changed, $review, 'serial alone is insufficient');
 $uuid = array('hardwareUuid' => '11223344-1234-4234-9234-000000000001');
 $other = array('hardwareUuid' => '11223344-1234-4234-9234-000000000002');
@@ -611,6 +615,19 @@ $legacy['baseboard']['serial'] = 'Default string';
 $legacy['cpu']['brand'] = 'Older description';
 $legacy['network'] = array(array('mac' => '00-12-34-56-78-90', 'internal' => false, 'virtual' => false));
 npcink_cross_version($legacy, $generic, $review, 'legacy current address overlaps new permanent PCI address', false);
+// The same physical evidence must not transfer claims between existing records.
+$parts = array('memory' => array(array('serialNum' => 'TEST-RAM-A'), array('serialNum' => 'TEST-RAM-B')), 'disks' => array(array('serialNum' => 'TEST-DISK')));
+$prior = $legacy + $parts;
+$prior['cpu'] = $cpu['cpu'];
+$current = $generic + $parts;
+$current['memory'] = array('modules' => $parts['memory']);
+npcink_cross_version($prior, $current, $review, 'matching parts still need approval', false);
+npcink_cross_version($prior, $current, $review, 'two legacy candidates cannot be auto-linked', false, array($prior));
+npcink_cross_version($current, $current, 'matched', 'existing PCI owner wins over two legacy candidates', true, array($prior, $prior));
+$repaired = $current;
+$repaired['memory']['modules'] = array(array('serialNum' => 'TEST-REPLACEMENT'));
+npcink_cross_version($prior, $repaired, $review, 'replacement memory cannot authorize a legacy link', false);
+npcink_cross_version($current, $repaired, 'matched', 'replacement memory preserves registered PCI owner', true, array($prior));
 $legacy['network'][0]['virtual'] = true;
 npcink_cross_version($legacy, $generic, 'created', 'virtual adapter is not a review signal', false);
 $legacy['network'][0]['virtual'] = false;
