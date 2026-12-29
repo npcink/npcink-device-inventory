@@ -2,13 +2,13 @@
 
 ## 目的与适用范围
 
-这份手册把项目的试点、身份事故、采集补齐、事务整改和候选发布经验整理为后续开发的默认工作方式。现行功能契约以数据模型、身份契约和 ADR 为准；候选与实机状态见 [2026-11-26 审计候选记录](audit-candidate-closeout-2026-11-26.md)。
+这份手册把项目的试点、身份事故、采集补齐、事务整改和候选发布经验整理为后续开发的默认工作方式。现行功能契约以数据模型、身份契约和 ADR 为准；当前交接见[本阶段收尾](#inventory-agent-closeout)，早期候选与实机状态见 [2026-11-26 审计候选记录](audit-candidate-closeout-2026-11-26.md)。
 
 产品的核心价值很窄且明确：管理员维护资产；Device Agent 上传电脑硬件事实；系统以可解释、可审计的规则匹配资产并保留观测与事件；管理端可以基于这些事实提供受约束的只读分析。它不是公开查询门户、ITSM、远程运维、工单或通用报表平台。
 
 当前精简范围与重开条件见 [ADR-022](decisions/ADR-022-ledger-cli-simplification.md) 和 [ADR-025](decisions/ADR-025-inventory-query-history.md)。先读已有归档，再决定是否恢复能力。员工上传，管理员维护台账，跨设备分析使用只读 CLI。
 
-上传错误、有限重试、分层验收和 Git/worktree 收尾按[上传可靠性开发与收尾规范](upload-reliability-and-closeout-standard.md)执行；最新阶段状态与未完成事项见[2026-11-18交接](upload-session-closeout-2026-11-18.md)。后文的日期历史不代表这些待办已完成。
+上传错误、有限重试、分层验收和 Git/worktree 收尾按[上传可靠性开发与收尾规范](upload-reliability-and-closeout-standard.md)执行；[2026-11-18 交接](upload-session-closeout-2026-11-18.md)保留当时证据；同一事项以最新核验范围为准。
 
 ## 当前不可随意突破的边界
 
@@ -179,3 +179,12 @@
 - 见[生产修复及两台真机复查](identity-cross-version-reconciliation.md)。交付的 Windows 0.4.9 安装包来自 v3.2.6 草稿 `b57e34e`、运行 `51909264383`，SHA-256 `1e6d26d159ebeaf2684529b9c5128642ebdefa1502aeb86d2b99d6e0f1ef84b2`。联调的 3.2.7 插件 ZIP 来自 `3d1d046`，摘要见 [ADR-024](decisions/ADR-024-local-ai-remote-cli.md)。不是一组新标签制品。
 - 在 `3aed9dd` 上仅调整 Tauri 锁文件的 zbus 依赖链（5.17.0 → 5.19.1，RUSTSEC-2026-0724）。本地两份锁文件审计通过，仍有非阻断告警。对比 v3.2.6，`cargo tree --locked` 的 normal/build/features 图在 Windows x64 MSVC 及 macOS arm64 一致，Linux x64 变化。未将图一致视为重新构建的包字节一致。未改采集算法、上传接口或插件实现。
 - 正式基线仍为 v3.2.3；按 ADR-018 保留旧草稿不覆盖。新标签构建前复核版本与发布范围；新制品需重新核对独立校验和、更新签名、平台签名及安装升级证据。未授权打标签或公开发布。
+
+<a id="inventory-agent-closeout"></a>
+
+### 2026-12-29 · 本地 AI 接入与生产换包收尾
+
+- **已交付**：插件 3.2.7 源码 `f80688a` 已在 master，[质量检查 9/9](https://github.com/npcink/npcink-device-inventory/actions/runs/52524301637)。生产 ZIP SHA-256 `fdf0eec5f7fab5593b66c1a947d793d3590fe8f658ac92147c198afdfc83d73a`。这是同版本换包，不是上节的联调包或公开 Release。换包前备份数据库和原插件，核对清单后原子交换目录，部署后 125 个文件匹配。私有回退点见本机该包旁的 `production.txt`。未改表；回退前核对在途写入及两侧清单，优先换回原目录，不直接覆盖数据库。备份完整性检查不等于整库恢复演练。
+- **使用与验证**：见 [ADR-024](decisions/ADR-024-local-ai-remote-cli.md#agent-setup)。后台只负责授权与维护，跨设备分析复用只读查询。新问题优先核对事实及授权是否足够，不为每个提问增加页面。身份冲突以归属、收据和历史观测复核，不按编号或相同型号自动合并；两台 Windows 重采证据见[身份修复记录](identity-cross-version-reconciliation.md)。界面按[布局规范](admin-layout-standard.md)在实际 WordPress 内检查菜单、窄屏、滚动后固定列和异常状态；旧包的全页测试不替代新包实测。
+- **仓库**：本轮无开放 PR 或附加工作树。四份独立打包克隆的源码差异、基线及构建产物已私有归档，独立恢复核对后清理。私有归档 `closeout-f80688a` 保留浅历史边界。按[收尾规范](upload-reliability-and-closeout-standard.md)保留两个非本轮分支：`codex/fix-windows-network-identity-0-3-1`（`c284214`，三个等价补丁，迁移保护有差异，`75e48a6` 排障改动未整体集成），`sync/ocr-timeout-45`（`4d71ab0`，PR #11 已关未合，主线仍为 30 分钟）。不自动恢复旧能力；独有改动经专项审查并明确处置后再清理。
+- **另案发布**：按[发布清单](release-readiness-checklist.md)和[候选流程](github-release.md)重新确认最新正式标签。收尾时基线为 v3.2.3，范围包含桌面端；v3.2.6 是草稿。新候选需通过隔离安装与恢复、独立摘要、更新签名、平台签名及目标系统安装升级验收，再发布同批制品。未打新标签，未公开发布。

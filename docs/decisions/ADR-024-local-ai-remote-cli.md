@@ -2,20 +2,20 @@
 
 2026-12-21，用户确认本地 CLI 的主要使用者是本地 AI。当前 `wp npcink inventory ...` 是运行在 WordPress 环境中的服务器端 WP-CLI，不能满足“本地 AI 不知道服务器信息”的目标。本决策不删除服务器端 WP-CLI；新增最小远程只读链路。
 
-> 后续实现见 [ADR-025](ADR-025-inventory-query-history.md)：共同事实入口已从 CLI 类移入 `Npcink_Device_Inventory_Query::read()`。当前本机命令使用环境变量，不实现别名管理。
+> 后续实现见 [ADR-025](ADR-025-inventory-query-history.md)：共同事实入口已从 CLI 类移入 `Npcink_Device_Inventory_Query::read()`。当前接入见[单站 Agent 接入](#agent-setup)，不实现别名管理。
 
 ## 边界
 
-- WordPress 插件继续是唯一事实和生命周期来源；现有 `Npcink_Device_Inventory_Cli::read()` 作为 WP-CLI 与远程查询的共同事实入口。
+- WordPress 插件继续是唯一事实和生命周期来源；`Npcink_Device_Inventory_Query::read()` 作为 WP-CLI 与远程查询的共同事实入口。
 - 插件新增只读 Assistant API，仅映射 `overview collection asset quality changes hardware identity value`，不提供资产写入、合并、删除、备份、令牌管理或身份确认。
 - Agent 上传令牌与 AI 查询令牌分离。AI 令牌仅有 `inventory.read` 作用域，可撤销、停用；原文只在创建时显示，服务端只存哈希。
-- 本地 `npcink-inventory` CLI 保存站点 URL/别名和本机凭据引用；默认 JSON，stdout 只输出结果，错误输出 stderr 并使用非零退出码。第一版凭据由系统环境变量或受控本地配置提供，钥匙串适配后续再做，不把令牌写入仓库。
+- 本地 `npcink-inventory` CLI 使用单站 HTTPS 地址和本机授权；默认 JSON，stdout 只输出结果，错误输出 stderr 并使用非零退出码。macOS 支持钥匙串，其他环境同时提供站点和令牌环境变量，不把令牌写入仓库。
 
 ## 目标验收
 
 - 未授权、Agent 令牌、停用/错误 AI 令牌均不能读取 Assistant API；只读令牌不能调用现有写接口。
 - API 与服务器 WP-CLI 对同一合成数据返回相同 `schemaVersion`、事实字段和分页边界；查询失败不伪装为空。
-- 本地 CLI 能调用 HTTPS 站点别名、保留 JSON、正确传递 `asset`、分页和 `identity --reviews` 的只读参数。
+- 本地 CLI 能调用 HTTPS 站点、保留 JSON、正确传递 `asset`、分页和 `identity --reviews` 的只读参数。
 - AI 不需知道 SSH、数据库、WordPress 路径或管理员凭据；管理员仍负责所有不可逆操作。
 
 ## 暂不做与回退
@@ -26,7 +26,7 @@
 
 已在 `adebcdd` 后继续实现最小只读远程接口和本地 Node CLI：`bin/npcink-inventory.mjs` 默认 JSON、HTTPS、Bearer 只读令牌，失败写 stderr 并非零退出；插件新增 `/assistant/{view}`、令牌创建/列表/撤销接口；令牌由设置页管理。当前 CLI 首轮使用环境变量注入 URL/令牌以便隔离验证，尚未声称已完成系统钥匙串适配；后续优先用本机密钥存储替换令牌环境变量。
 
-## 3.2.7 后续计划（基线 b8f7382）
+## 3.2.7 实施前方案（历史基线 b8f7382，结果见下文）
 
 按 ADR-025 复用 Query::read，保留 WP-CLI 与完整环境变量对。现有 Node 入口会透传未知参数、跟随重定向，且每次需要外部注入凭据。仅扩展单文件 CLI：一个 macOS 钥匙串条目绑定站点和令牌，资产分页可选自动续查，失败不输出部分结果。无新增表、服务、写接口或云依赖。验收核对参数、实际 GET 次数、错误和站点边界；本机注销不等于站点撤权。异常先在站点停用令牌，再清理本机条目，必要时回退 CLI 到基线。仅有新使用证据再考虑多站点和其他系统凭据适配。
 
@@ -46,3 +46,12 @@
 盘点会话 c8eff557，`3d1d046`，119 专用 `ndi119qa-rev` 临时 WP 7.2 + MySQL。Chromium 临时管理员在空站后台上传 Downloads 中 3.2.7 ZIP（SHA-256 `ba7d95c92f99d8696ba1c241fb149ca1c4fd46b7131edab9984bdbefc0063946`）并启用，安装目录 124 个文件与压缩包逐个匹配。通过仓库接口创建一条合成电脑 FINAL-117，不是生产资产。后台弹窗创建令牌一次 POST 200；原装 `~/.local/bin/npcink-inventory`（与交付文件一致）在空的默认钥匙串条目上交互 login，不传令牌环境变量。经本机校验证书的 HTTPS 入口、SSH 标准流和容器回环 HTTP，status、overview、collection --all、asset ID 各一次 GET，1 台、1 页，编号匹配。后台确认停用一次 DELETE 200，原凭据再次 overview 返回 401、非零退出、stdout 为空；随后 logout，默认条目查无。无既有凭据覆盖，无生产操作。未验覆盖升级、生产反代或真实设备。
 
 22:09:06 按完整 ID 先停 WP 再停 DB，自动移除，独立网络及临时目录清除，入口关闭，运行数恢复 13，锁可获取，常驻 home 不变。未改共享模板、产品实现、安装包或发布状态。
+
+<a id="agent-setup"></a>
+
+## 2026-12-29 · 单站 Agent 接入与生产验证（f80688a）
+
+1. 「设置 → AI 数据访问 → 连接 AI 与管理令牌 → 复制给 AI」是默认路径，手动说明折叠备用。插件包直接携带同一份 `bin/npcink-inventory.mjs`；不另建服务、数据表或 Agent 专用接口。指令只提供站点、同源 HTTPS 下载地址、摘要和操作说明，不附令牌。摘要验证文件一致性，不证明站点可信。
+2. 指令要求 Agent 在用户主目录 `.npcink/inventory/` 校验后复用 CLI，不匹配则停止，不覆盖。首次使用由管理员在原弹窗创建只读令牌并亲自配置；Agent 不执行 login/logout。固定目录是指令约定，不是插件自动安装。钥匙串不隔离同一系统用户的完整 Shell 权限；撤权须在站点停用令牌。
+3. 管理员先确认已授权目标站。`status` 本身会向已配置站点请求一次 `overview`；校验 `base` 和 `verified` 后再执行 `overview`，成功顺序合计两次只读 GET，非两次采集。地址不符或查询失败立即停止；失败不按零台处理，每日观测次数不当作设备数。
+4. 早期独立 Agent 在临时 HTTPS 测试中完成下载、校验、帮助查询并停在授权前。随后补齐固定目录与令牌入口。生产后台实点复制，核对站点、下载地址、目录、授权提示及 SHA-256；下载文件与仓库一致，已有授权查询成功，换包前后未归档电脑总数一致，返回 30 个日观测点。未新建生产令牌，未验证全新机器从零接入。上传和验证路由仅检查 OPTIONS 200，不是新版实机上传回执。
