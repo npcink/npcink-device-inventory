@@ -158,7 +158,7 @@ export const AssetImportModal = ({ open, onClose, onImported }: AssetImportModal
           loading={importMutation.isLoading}
           onClick={() => importMutation.mutate(previewRows)}
         >
-          导入可执行数据
+          {executableCount ? `导入 ${executableCount} 行` : "导入可执行行"}
         </Button>,
       ]}
     >
@@ -166,8 +166,7 @@ export const AssetImportModal = ({ open, onClose, onImported }: AssetImportModal
         <Alert
           type="info"
           showIcon
-          message="只支持标准资产 CSV"
-          description="请先下载模板填写。导入以资产编号为匹配键，可选择仅新增、仅更新，或按编号新增/更新。"
+          message="请按模板填写 CSV，系统按资产编号匹配。错误行和跳过行不提交，任一提交行写入失败将全部回滚。"
         />
         {settingsQuery.isError || existingAssetsQuery.isError ? (
           <Alert
@@ -185,7 +184,6 @@ export const AssetImportModal = ({ open, onClose, onImported }: AssetImportModal
           <Alert type="info" showIcon message="正在核对导入数据" />
         ) : null}
         {executableCount > 100 ? <Alert type="warning" showIcon message="单次最多导入 100 条可执行数据，请拆分 CSV。" /> : null}
-        <Alert type="info" showIcon message="只提交可执行行" description="预检错误行和跳过行不会提交。任一已提交行写入失败，本次提交全部回滚。" />
         <Space wrap>
           <Button onClick={() => downloadCsvFile(`asset-import-template-${Date.now()}.csv`, importTemplateCsv())}>
             下载导入模板
@@ -234,7 +232,7 @@ export const AssetImportModal = ({ open, onClose, onImported }: AssetImportModal
           }}
         />
         <Input.TextArea
-          rows={6}
+          rows={4}
           value={rawText}
           onChange={(event) => {
             setRawText(event.target.value);

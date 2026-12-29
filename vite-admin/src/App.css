@@ -39,6 +39,20 @@
 }
 
 @media (max-width: 540px) {
+  :is(.npcink-v3-import-modal, .npcink-v3-export-modal, .npcink-v3-export-preview-modal) .ant-modal-content {
+    padding: 16px;
+  }
+  :is(.npcink-v3-import-modal, .npcink-v3-export-modal, .npcink-v3-export-preview-modal) .ant-modal-footer {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .ant-modal:is(.npcink-v3-import-modal, .npcink-v3-export-modal, .npcink-v3-export-preview-modal) .ant-modal-footer .ant-btn {
+    margin-inline-start: 0;
+    padding-inline: 8px;
+  }
+
   .npcink-v3-workspace-switcher {
     display: block;
     margin-bottom: 16px;
@@ -158,6 +172,7 @@
 .npcink-v3-toolbar-actions.is-batch { gap: 6px; }
 .npcink-v3-toolbar-shell > .npcink-v3-toolbar-actions { flex-basis: 100%; }
 @container ledger (max-width: 300px) {
+  .npcink-v3-toolbar-search input::placeholder { font-size: 13px; }
   .npcink-v3-toolbar-actions { gap: 6px; }
   .npcink-v3-toolbar-actions .ant-btn { padding-inline: 8px; }
 }
@@ -310,8 +325,8 @@
   line-height: 1.4;
 }
 .npcink-v3-card-heading > div:last-child > span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #606e81; font-size: 12px; }
-.npcink-v3-card-owner { flex-wrap: wrap; gap: 4px 10px; font-size: 13px; color: #58667b; }
-.npcink-v3-card-owner span + span { padding-left: 10px; border-left: 1px solid #d7dce6; }
+.npcink-v3-card-owner { align-content: flex-start; flex-wrap: wrap; gap: 4px 8px; font-size: 13px; color: #58667b; }
+.npcink-v3-card-owner > span:last-child { color: #475569; background: #f1f5f9; padding-inline: 5px; border-radius: 4px; }
 
 .npcink-v3-card-specs {
   display: grid;
@@ -359,7 +374,7 @@
 
 .npcink-v3-custom-card-body h3 {
   display: -webkit-box;
-  min-height: 48px;
+  min-height: 2lh;
   margin-bottom: 10px;
   overflow: hidden;
   overflow-wrap: anywhere;
@@ -381,7 +396,7 @@
 }
 
 .npcink-v3-asset-card-body dt {
-  flex: 0 0 auto;
+  flex: 0 0 56px;
   margin: 0;
   color: #555d6d;
   font-size: 13px;
@@ -392,7 +407,7 @@
   min-width: 0;
   margin: 0;
   overflow: hidden;
-  color: #667085;
+  color: #1f2328;
   font-size: 13px;
   font-weight: 500;
   text-overflow: ellipsis;
@@ -407,6 +422,8 @@
 .npcink-v3-custom-card-body dl {
   gap: 9px;
   margin-top: 0;
+  border-top: 1px solid #edf0f5;
+  padding-top: 12px;
 }
 
 .npcink-v3-custom-card-body dt,
@@ -1198,18 +1215,25 @@
   background: rgb(255 255 255 / 78%);
 }
 
-.npcink-v3-export-preview-modal {
-  top: 24px;
+.npcink-v3-export-preview-modal.ant-modal {
+  top: 52px;
   max-width: none;
-  padding-bottom: 24px;
+  padding-bottom: 12px;
+}
+
+.npcink-v3-export-preview-modal .ant-modal-content {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - 64px);
 }
 
 .npcink-v3-export-preview-modal .ant-modal-body {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  gap: 14px;
-  height: calc(100dvh - 164px);
-  min-height: 480px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 12px;
+  flex: 1;
+  overflow: auto;
 }
 
 .npcink-v3-export-preview-summary,
@@ -1236,8 +1260,13 @@
 }
 
 .npcink-v3-export-preview-table.is-fullscreen {
-  min-height: 0;
-  height: 100%;
+  min-height: 120px;
+  flex: 1;
+}
+
+/* The pinned column must mask the cells scrolling behind it. */
+.npcink-v3-export-preview-table.is-fullscreen td:first-child {
+  background-color: #fff;
 }
 
 .npcink-v3-export-preview-table.is-fullscreen th:first-child,
@@ -1245,6 +1274,7 @@
   position: sticky;
   left: 0;
   z-index: 1;
+  box-shadow: 1px 0 #d9e1eb;
 }
 
 .npcink-v3-export-preview-table.is-fullscreen th:first-child {

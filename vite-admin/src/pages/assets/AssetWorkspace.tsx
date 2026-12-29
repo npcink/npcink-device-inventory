@@ -10,6 +10,7 @@ import {
   Button,
   Dropdown,
   Empty,
+  Grid,
   Input,
   Modal,
   Pagination,
@@ -228,11 +229,12 @@ const AssetList = ({ actionHost, assetScope, onScopeChange }: { actionHost: HTML
       : "mixed";
   const selectedAsset = selectedUuid ? assets.find((asset) => asset.uuid === selectedUuid) || null : null;
 
+  const compact = !Grid.useBreakpoint().xl;
   const columns: ColumnsType<Asset> = [
     {
       title: "资产编号",
       dataIndex: "assetNumber",
-      width: 105,
+      width: compact ? 94 : 105,
       render: (value: string) => <Text code>{highlightText(value, search, true)}</Text>,
     },
     {
@@ -253,11 +255,11 @@ const AssetList = ({ actionHost, assetScope, onScopeChange }: { actionHost: HTML
         </Button>
       ),
     },
-    { title: "使用人", dataIndex: "ownerName", width: 95, render: (value) => highlightText(value, search) },
+    { title: "使用人", dataIndex: "ownerName", width: compact ? 76 : 95, render: (value) => highlightText(value, search) },
     {
       title: "部门",
       dataIndex: "department",
-      width: 126,
+      width: compact ? 96 : 126,
       render: (value) => (
         <span className="npcink-v3-table-cell-ellipsis" title={value || undefined}>
           {highlightText(value, search)}
@@ -267,7 +269,7 @@ const AssetList = ({ actionHost, assetScope, onScopeChange }: { actionHost: HTML
     {
       title: "状态",
       dataIndex: "status",
-      width: 82,
+      width: compact ? 76 : 82,
       render: (value: string) => (
         <Tag color={statusColor[value] || "default"}>{statusLabel(value)}</Tag>
       ),
@@ -275,18 +277,18 @@ const AssetList = ({ actionHost, assetScope, onScopeChange }: { actionHost: HTML
     {
       title: assetScope === "computer" ? "类型" : "分类",
       dataIndex: "category",
-      width: 94,
+      width: compact ? 86 : 94,
       render: (value: string, asset) => fieldText(isComputerAsset(asset) ? computerDeviceType(value) : value),
     },
     {
       title: assetScope === "computer" ? "最近采集" : "更新时间",
       dataIndex: "updatedAt",
-      width: 118,
+      width: compact ? 106 : 118,
       render: (_value, asset) => assetUpdateDateText(asset),
     },
     {
       title: "操作",
-      width: 84,
+      width: compact ? 60 : 84,
       render: (_, asset) => (
         <Button
           type="link"
@@ -441,7 +443,7 @@ const AssetList = ({ actionHost, assetScope, onScopeChange }: { actionHost: HTML
               aria-label="资产关键词"
               allowClear
               value={searchDraft}
-              placeholder={assetScope === "other" ? "搜索编号、名称、订单号、使用人" : "搜索编号、名称、使用人、部门"}
+              placeholder={assetScope === "other" ? "编号、名称、订单号、使用人" : "编号、名称、使用人、部门"}
               onChange={(event) => updateSearchDraft(event.target.value)}
               onPressEnter={submitSearch}
             />
@@ -545,7 +547,7 @@ const AssetList = ({ actionHost, assetScope, onScopeChange }: { actionHost: HTML
       ) : !assetsQuery.isError ? (
         <Table
           rowKey="uuid"
-          size="middle"
+          size={compact ? "small" : "middle"}
           columns={columns}
           dataSource={assets}
           loading={assetsQuery.isFetching}
@@ -555,7 +557,7 @@ const AssetList = ({ actionHost, assetScope, onScopeChange }: { actionHost: HTML
             onChange: (keys) => setSelectedUuids(new Set(keys.map(String))),
           }}
           onRow={(asset) => ({ onClick: () => setSelectedUuid(asset.uuid) })}
-          scroll={assets.length ? { x: 880 } : undefined}
+          scroll={assets.length ? { x: compact ? 730 : 880 } : undefined}
           tableLayout="fixed"
           pagination={!pagination?.totalItems ? false : {
             current: page,

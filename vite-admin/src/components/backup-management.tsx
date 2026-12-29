@@ -2,7 +2,7 @@ import { HelpLabel } from "@/components/HelpLabel";
 import { useEffect, useState } from "react";
 import axios from "axios";
 import { useMutation } from "@tanstack/react-query";
-import { Alert, Button, Checkbox, Empty, Input, Modal, Space, Table, Tag, Typography, message } from "antd";
+import { Alert, Button, Checkbox, Empty, Input, Modal, Space, Table, Typography, message } from "antd";
 import { exportBackup, restoreBackup } from "@/services/v3";
 import type { BackupExportSection, BackupRestoreSummary } from "@/type/v3";
 
@@ -209,6 +209,7 @@ export const BackupRestoreModal = ({ open, onClose, onImported }: BackupRestoreM
   return (
     <Modal
       title="导入 JSON 备份"
+      className="npcink-v3-import-modal"
       open={open}
       onCancel={onClose}
       width={860}
@@ -261,7 +262,7 @@ export const BackupRestoreModal = ({ open, onClose, onImported }: BackupRestoreM
           }}
         />
         <Input.TextArea
-          rows={7}
+          rows={4}
           value={rawText}
           onChange={(event) => {
             setRawText(event.target.value);
@@ -329,13 +330,9 @@ export const BackupRestoreModal = ({ open, onClose, onImported }: BackupRestoreM
                 )}
               />
             ) : null}
-            <div className="npcink-v3-checkbox-row">
-              {summary.warnings.map((warning) => (
-                <Tag color="orange" key={warning}>
-                  {warning}
-                </Tag>
-              ))}
-            </div>
+            {summary.warnings.map((warning) => (
+              <Alert key={warning} type="warning" showIcon message={warning} />
+            ))}
             {summary.deleteDataOnUninstall?.changed ? (
               <Alert
                 type="warning"

@@ -100,12 +100,12 @@ export const AssetCard = ({
             <span>{computerDeviceType(asset.category)}</span>
           </div>
           <dl className="npcink-v3-card-specs">
-            {!sameModel && (
-              <><dt>{extracted.deviceModel ? "型号" : "主板"}</dt><dd>{highlightText(baseboardLabel, searchKeyword)}</dd></>
-            )}
             <dt>处理器</dt><dd>{highlightText(cpuLabel, searchKeyword)}</dd>
             <dt>内存 / 硬盘</dt><dd className="npcink-v3-capacity">{formatMemoryDiskText(summary, manualHardware)}</dd>
             <dt>显卡</dt><dd>{highlightText(graphicsLabel, searchKeyword)}</dd>
+            {!sameModel && (
+              <><dt>{extracted.deviceModel ? "型号" : "主板"}</dt><dd>{highlightText(baseboardLabel, searchKeyword)}</dd></>
+            )}
           </dl>
           <div className="npcink-v3-card-foot">
             <Tag bordered={false} color={statusColor[asset.status]}>{statusLabel(asset.status)}</Tag>
