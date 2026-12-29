@@ -30,6 +30,7 @@ const App = () => {
             colorError: "#dc2626",
             colorText: "#1f2328",
             colorTextSecondary: "#667085",
+            colorTextPlaceholder: "#68768a",
             colorBgLayout: "#f6f7f9",
             colorBorder: "#d9dee7",
             borderRadius: 8,

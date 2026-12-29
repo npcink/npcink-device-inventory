@@ -114,7 +114,7 @@
   justify-content: end;
   flex: 1 0 100%;
   min-width: 0;
-  grid-template-columns: minmax(240px, 480px) minmax(110px, 140px) minmax(130px, 180px) auto;
+  grid-template-columns: minmax(220px, 480px) clamp(108px, 11cqi, 140px) clamp(120px, 14cqi, 180px) max-content;
   gap: 10px;
   align-items: center;
   border-top: 1px solid #e8edf3;
@@ -127,22 +127,26 @@
 
 .npcink-v3-extra-filters .ant-select,
 .npcink-v3-toolbar-filters :is(.ant-btn, .ant-select, .ant-input-affix-wrapper) {
-  height: 38px;
+  height: 36px;
   font-size: 14px;
   min-width: 0;
 }
 
 .npcink-v3-toolbar-filters .ant-btn-link { padding-inline: 3px; }
 .npcink-v3-toolbar-search { display: flex; min-width: 0; }
-.npcink-v3-toolbar-search .ant-input-affix-wrapper { border-radius: 8px 0 0 8px; }
-.npcink-v3-toolbar-search .ant-btn { border-radius: 0 8px 8px 0; margin-left: -1px; flex: 0 0 40px; }
+.npcink-v3-toolbar-search .ant-input-affix-wrapper { align-items: center; border-radius: 8px 0 0 8px; }
+.npcink-v3-toolbar-filters .npcink-v3-toolbar-search .ant-btn { border-radius: 0 8px 8px 0; margin-left: -1px; flex: 0 0 40px; }
 
-@container ledger (min-width: 1000px) {
+@container ledger (min-width: 960px) {
   .npcink-v3-toolbar-filters {
-    flex-basis: 690px;
+    flex-basis: 680px;
     border-top: 0;
     padding-top: 0;
   }
+}
+
+@container ledger (max-width: 959px) {
+  .npcink-v3-toolbar-filters { grid-template-columns: minmax(0, 1fr) 110px 130px max-content; }
 }
 
 @container ledger (max-width: 720px) {
@@ -237,6 +241,18 @@
   transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
 }
 
+/* Let each row share its tallest heading and owner, without reserving blank lines. */
+@supports (grid-template-rows: subgrid) {
+  .npcink-v3-asset-card:has(> .npcink-v3-card-heading) {
+    display: grid;
+    grid-row: span 4;
+    grid-template-rows: subgrid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .npcink-v3-card-heading { align-self: start; }
+  .npcink-v3-asset-card .npcink-v3-card-specs { align-content: start; margin: 0; }
+}
+
 .npcink-v3-asset-card:hover {
   border-color: #8bb7ff;
   box-shadow: 0 10px 22px rgba(42, 72, 118, 0.12);
@@ -282,6 +298,7 @@
 
 .npcink-v3-card-heading,
 .npcink-v3-custom-card-body h3 { padding-right: 24px; }
+.npcink-v3-card-heading { align-items: flex-start; }
 .npcink-v3-card-heading > div:last-child { min-width: 0; }
 .npcink-v3-card-heading h3 {
   display: -webkit-box;
@@ -907,7 +924,8 @@
 }
 
 .npcink-v3-detail-modal .npcink-v3-change-filters .npcink-v3-search {
-  width: min(268px, 100%);
+  width: 268px;
+  max-width: 100%;
 }
 
 .npcink-v3-change-table.ant-table-wrapper {
@@ -1785,14 +1803,25 @@
     flex-wrap: wrap;
   }
 
+  .wp-admin .npcink-v3-detail-modal.ant-modal {
+    top: 52px;
+    padding-bottom: 12px;
+  }
+
   .npcink-v3-change-layout,
-.npcink-v3-change-filters {
+  .npcink-v3-change-filters {
     align-items: stretch;
     flex-direction: column;
   }
 
   .npcink-v3-change-actions {
+    min-width: 0;
     flex-wrap: wrap;
+  }
+
+  .npcink-v3-change-actions .ant-segmented-item-label {
+    padding-inline: 6px;
+    font-size: 13px;
   }
 
   .npcink-v3-change-filters .npcink-v3-search,
@@ -1914,6 +1943,14 @@
 
 .npcink-v3-danger-section summary { cursor: pointer; font-weight: 600; }
 .npcink-v3-danger-section[open] summary { margin-bottom: 12px; }
+
+/* WordPress forms.css sets a minimum height on the inner text field. The
+   composite control already provides its own height, padding and focus ring. */
+.wp-admin :is(.npcink-v3-app, .npcink-v3-detail-modal, .npcink-v3-asset-form-modal, .npcink-v3-token-form, .npcink-v3-ai-token-form, .npcink-v3-manual-record-form)
+  :is(.ant-input-affix-wrapper > input.ant-input, input.ant-select-selection-search-input) {
+  min-height: 0;
+  margin: 0;
+}
 
 /* WordPress forms.css overrides standalone Ant inputs, including portalled forms.
    Keep composite controls and validation/focus borders owned by Ant Design. */

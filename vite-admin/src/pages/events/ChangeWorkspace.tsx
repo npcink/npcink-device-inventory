@@ -89,7 +89,8 @@ export const ChangeWorkspace = ({ uuid, onAdd }: { uuid?: string; onAdd?: () => 
           />
         </div>
         <div className="npcink-v3-change-filters">
-          <Input.Search size="large"
+          <Input.Search
+            aria-label="搜索变更记录"
             allowClear
             placeholder={uuid ? "搜索操作人、变更值或说明" : "搜索资产、字段或说明"}
             onSearch={(value) => {
@@ -98,7 +99,7 @@ export const ChangeWorkspace = ({ uuid, onAdd }: { uuid?: string; onAdd?: () => 
             }}
             className="npcink-v3-search"
           />
-          {onAdd && <Button size="large" type="primary" onClick={onAdd}>添加记录</Button>}
+          {onAdd && <Button type="primary" onClick={onAdd}>添加记录</Button>}
         </div>
       </div>
       {eventsQuery.isError ? (

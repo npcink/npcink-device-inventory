@@ -438,6 +438,7 @@ const AssetList = ({ actionHost, assetScope, onScopeChange }: { actionHost: HTML
         <div className="npcink-v3-toolbar-filters">
           <div className="npcink-v3-toolbar-search">
             <Input
+              aria-label="资产关键词"
               allowClear
               value={searchDraft}
               placeholder={assetScope === "other" ? "搜索编号、名称、订单号、使用人" : "搜索编号、名称、使用人、部门"}
